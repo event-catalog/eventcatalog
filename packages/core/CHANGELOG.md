@@ -1,5 +1,11 @@
 # @eventcatalog/core
 
+## 5.20.1
+
+### Patch Changes
+
+- 035e6c2: fix(core): accept Microsoft Entra ID tokens for MCP `requiredScopes`, and return the JSON 403 to MCP clients instead of redirecting them to the unauthorized page
+
 ## 5.20.0
 
 ### Minor Changes
