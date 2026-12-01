@@ -19,6 +19,7 @@ export { getAgents } from '@utils/collections/agents';
 export { getContainers } from '@utils/collections/containers';
 export { getDataProducts } from '@utils/collections/data-products';
 export { getAdrs } from '@utils/collections/adrs';
+export { getProposals } from '@utils/collections/proposals';
 export { getTeams } from '@utils/collections/teams';
 export { getUsers } from '@utils/collections/users';
 

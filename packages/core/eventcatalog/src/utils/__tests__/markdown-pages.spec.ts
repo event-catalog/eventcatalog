@@ -10,6 +10,8 @@ describe('getMarkdownPathForPage', () => {
     ['/docs/events/OrderCreated/1.0.0/', '/docs/events/OrderCreated/1.0.0.mdx'],
     ['/docs/events/OrderCreated/1.0.0.html', '/docs/events/OrderCreated/1.0.0.mdx'],
     ['/docs/services/OrdersService/1.0.0/adrs/01-decision', '/docs/services/OrdersService/1.0.0/adrs/01-decision.mdx'],
+    ['/docs/adrs/adr-001-use-outbox/1.0.0', '/docs/adrs/adr-001-use-outbox/1.0.0.mdx'],
+    ['/docs/proposals/split-orders/0.1.0', '/docs/proposals/split-orders/0.1.0.mdx'],
     ['/docs/teams/full-stack', '/docs/teams/full-stack.mdx'],
     ['/docs/users/dboyne', '/docs/users/dboyne.mdx'],
     ['/docs/custom/guides/getting-started', '/docs/custom/guides/getting-started.mdx'],
@@ -31,6 +33,7 @@ describe('getMarkdownPathForPage', () => {
     '/docs/domains/Orders/language',
     '/docs/domains/Orders/language/Order',
     '/docs/teams/full-stack/resources',
+    '/docs/domains/Orders/1.0.0/proposals',
     '/docs/systems/Payments/1.0.0/adrs/01-decision',
     '/docs/unknown/Thing/1.0.0',
   ])('has no Markdown for %s', (page) => {

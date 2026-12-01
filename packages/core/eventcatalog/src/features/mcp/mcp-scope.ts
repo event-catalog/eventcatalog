@@ -16,6 +16,7 @@ export const MCP_SCOPE_COLLECTIONS = [
   'containers',
   'data-products',
   'adrs',
+  'proposals',
   'diagrams',
 ] as const;
 
@@ -154,5 +155,38 @@ export async function resolveMcpScope(
     scope.add(resolve(collection, resource.id, resource.version));
   }
 
+  addProposalsToScope(scope, root, await loadCollection('proposals'));
+
   return scope;
 }
+
+/** Collections named by the `type` of a proposal's `impacts` pointers */
+const impactTypeToCollection: Record<string, string> = {
+  ...graphTypeToCollection,
+  diagram: 'diagrams',
+  team: 'teams',
+  user: 'users',
+};
+
+type ProposalPointer = { id: string; version?: string };
+type ImpactPointer = ProposalPointer & { type: string };
+
+/**
+ * The SDK graph does not know proposals yet, so they are added here: the proposals the domain or system lists in
+ * `proposals`, and the proposals that impact a resource in the scope.
+ */
+const addProposalsToScope = (scope: McpScope, root: CatalogEntry, proposals: CatalogEntry[]) => {
+  const listedByRoot = ((root.data.proposals as ProposalPointer[] | undefined) || []).flatMap((pointer) =>
+    getItemsFromCollectionByIdAndSemverOrLatest(proposals, pointer.id, pointer.version).slice(0, 1)
+  );
+  listedByRoot.forEach((proposal) => scope.add(proposal));
+
+  for (const proposal of proposals) {
+    const impacts = (proposal.data.impacts as ImpactPointer[] | undefined) || [];
+    const impactsScope = impacts.some((pointer) => {
+      const collection = impactTypeToCollection[pointer.type];
+      return collection !== undefined && scope.has(collection, pointer.id, pointer.version);
+    });
+    if (impactsScope) scope.add(proposal);
+  }
+};

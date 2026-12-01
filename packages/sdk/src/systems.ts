@@ -28,6 +28,7 @@ const SYSTEM_RESOURCE_IGNORES = [
   '**/systems/**/diagrams/**',
   '**/systems/**/data-products/**',
   '**/systems/**/adrs/**',
+  '**/systems/**/proposals/**',
   '**/systems/**/docs/**',
 ];
 

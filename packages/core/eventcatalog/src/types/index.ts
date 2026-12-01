@@ -1,6 +1,7 @@
 export type CollectionTypes =
   | 'agents'
   | 'adrs'
+  | 'proposals'
   | 'commands'
   | 'events'
   | 'queries'
@@ -18,6 +19,7 @@ export type CollectionUserTypes = 'users' | 'teams';
 export type PageTypes =
   | 'agents'
   | 'adrs'
+  | 'proposals'
   | 'events'
   | 'commands'
   | 'queries'

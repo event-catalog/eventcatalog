@@ -10,6 +10,7 @@ export * from './user';
 export * from './team';
 export * from './agent';
 export * from './adr';
+export * from './proposal';
 export * from './container';
 export * from './data-product';
 export * from './diagram';
@@ -26,6 +27,7 @@ import { userSchema } from './user';
 import { teamSchema } from './team';
 import { agentSchema } from './agent';
 import { adrSchema } from './adr';
+import { proposalSchema } from './proposal';
 import { containerSchema } from './container';
 import { dataProductSchema } from './data-product';
 import { diagramSchema } from './diagram';
@@ -37,6 +39,7 @@ export const schemas = {
   service: serviceSchema,
   agent: agentSchema,
   adr: adrSchema,
+  proposal: proposalSchema,
   event: eventSchema,
   command: commandSchema,
   query: querySchema,

@@ -1,0 +1,29 @@
+---
+id: graphql-gateway-for-checkout
+name: GraphQL gateway for checkout
+summary: Put a GraphQL gateway in front of the checkout APIs, so the web and mobile apps can fetch a checkout in one request.
+version: 1.0.0
+status: rejected
+date: 2026-06-14
+authors:
+  - dboyne
+owners:
+  - shopping-platform
+impacts:
+  - type: system
+    id: checkout-system
+  - type: service
+    id: checkout-api
+---
+
+## Problem
+
+The checkout page makes six calls to the [[service|checkout-api]] and other services before it can render.
+
+## Proposal
+
+Add a GraphQL gateway in front of the checkout APIs.
+
+## Outcome
+
+Rejected. Most of the calls were fixed by adding the delivery options and totals to the checkout response, and we didn't want to run a new gateway for one page.

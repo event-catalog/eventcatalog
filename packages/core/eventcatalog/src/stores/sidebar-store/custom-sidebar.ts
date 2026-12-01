@@ -83,6 +83,7 @@ export type CustomSidebarContext = {
   entities?: EntryLike[];
   dataProducts?: EntryLike[];
   adrs?: EntryLike[];
+  proposals?: EntryLike[];
   channels?: EntryLike[];
   diagrams?: EntryLike[];
   events?: EntryLike[];
@@ -145,6 +146,7 @@ const LATEST_ONLY_COLLECTIONS: Record<string, keyof CustomSidebarContext> = {
   entity: 'entities',
   'data-product': 'dataProducts',
   adr: 'adrs',
+  proposal: 'proposals',
   channel: 'channels',
   diagram: 'diagrams',
 };
@@ -175,6 +177,7 @@ const REF_TYPE_TO_NODE_PREFIX: Record<string, string> = {
   user: 'user',
   'data-product': 'data-product',
   adr: 'adr',
+  proposal: 'proposal',
   event: 'event',
   command: 'command',
   query: 'query',
@@ -612,6 +615,7 @@ export const toCustomSidebarContext = (context: {
   entities?: unknown[];
   dataProducts?: unknown[];
   adrs?: unknown[];
+  proposals?: unknown[];
   channels?: unknown[];
   diagrams?: unknown[];
   events?: unknown[];
@@ -629,6 +633,7 @@ export const toCustomSidebarContext = (context: {
   entities: context.entities as EntryLike[] | undefined,
   dataProducts: context.dataProducts as EntryLike[] | undefined,
   adrs: context.adrs as EntryLike[] | undefined,
+  proposals: context.proposals as EntryLike[] | undefined,
   channels: context.channels as EntryLike[] | undefined,
   diagrams: context.diagrams as EntryLike[] | undefined,
   events: context.events as EntryLike[] | undefined,

@@ -22,6 +22,8 @@ const flows = await getCollection('flows');
 const channels = await getCollection('channels');
 const containers = await getCollection('containers');
 const entities = await getCollection('entities');
+const adrs = await getCollection('adrs');
+const proposals = await getCollection('proposals');
 
 import utils from '@eventcatalog/sdk';
 
@@ -38,6 +40,8 @@ const collections = {
   channels,
   containers,
   entities,
+  adrs,
+  proposals,
 } satisfies Record<ResourceMarkdownCollection, unknown>;
 
 const findContent = (params: Record<string, string | undefined>) => {

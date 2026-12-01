@@ -717,6 +717,7 @@ function createMcpServer(
         'diagrams',
         'data-products',
         'adrs',
+        'proposals',
       ] as const,
     },
     {
@@ -760,6 +761,13 @@ function createMcpServer(
       uri: 'eventcatalog://adrs',
       description: 'All architecture decision records in EventCatalog',
       collections: ['adrs'] as const,
+    },
+    {
+      name: 'All Proposals in EventCatalog',
+      uri: 'eventcatalog://proposals',
+      description:
+        'All proposals for changes to the architecture in EventCatalog, with their status and the resources that they impact',
+      collections: ['proposals'] as const,
     },
     {
       name: 'All Domains in EventCatalog',
@@ -931,6 +939,7 @@ const mcpResources = [
   'eventcatalog://queries',
   'eventcatalog://agents',
   'eventcatalog://adrs',
+  'eventcatalog://proposals',
   'eventcatalog://services',
   'eventcatalog://domains',
   'eventcatalog://systems',

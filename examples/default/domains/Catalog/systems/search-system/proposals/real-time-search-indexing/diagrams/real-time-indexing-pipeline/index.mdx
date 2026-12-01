@@ -1,0 +1,21 @@
+---
+id: real-time-indexing-pipeline
+name: Real-time search indexing pipeline
+summary: Product changes flow from the Product API through the outbox to the search index as they happen, with a nightly job that only checks for drift.
+owners:
+  - search-platform
+version: 1.0.0
+---
+
+```mermaid
+flowchart LR
+    API[Product API] -->|change + outbox row<br/>in one transaction| DB[(Product database)]
+    DB -->|unpublished outbox rows| PUB[Product Search Publisher]
+    PUB -->|ProductUpdated| BROKER{{Broker}}
+    BROKER --> IDX[Search Indexer]
+    IDX -->|upsert document| SI[(Search index)]
+    NIGHTLY[Nightly drift check] -.->|compare| DB
+    NIGHTLY -.->|fix drifted documents| SI
+```
+
+The outbox and the worker come from the two decision records linked to this proposal.

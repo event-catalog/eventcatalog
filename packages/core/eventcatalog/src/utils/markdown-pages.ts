@@ -17,6 +17,8 @@ export const resourceMarkdownCollections = [
   'channels',
   'containers',
   'entities',
+  'adrs',
+  'proposals',
 ] as const;
 export type ResourceMarkdownCollection = (typeof resourceMarkdownCollections)[number];
 

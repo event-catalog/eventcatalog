@@ -180,6 +180,7 @@ export const collectionSchema = z.enum([
   'events',
   'agents',
   'adrs',
+  'proposals',
   'services',
   'commands',
   'queries',
@@ -567,6 +568,7 @@ export async function findResourcesByOwner(params: { ownerId: string }) {
     'channels',
     'entities',
     'adrs',
+    'proposals',
     'containers',
     'diagrams',
     'data-products',
@@ -1525,7 +1527,7 @@ export async function getCustomDoc(params: { id: string; section?: string }) {
 
 export const toolDescriptions = {
   getResources:
-    'Use this tool to list the resources in a collection of EventCatalog (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams or ADRs). Supports pagination via cursor and filtering by search term (searches name, id, and summary).',
+    'Use this tool to list the resources in a collection of EventCatalog (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams, ADRs or proposals). Supports pagination via cursor and filtering by search term (searches name, id, and summary).',
   getResource:
     'Use this tool to get a specific resource from EventCatalog by its id. Returns the frontmatter and markdown documentation. Omit the version to get the latest version.',
   getMessagesProducedOrConsumedByResource:

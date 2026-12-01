@@ -13,6 +13,7 @@ import { getDiagrams } from '@utils/collections/diagrams';
 import type { CollectionEntry } from 'astro:content';
 import { getDataProducts } from '@utils/collections/data-products';
 import { getAdrs } from '@utils/collections/adrs';
+import { getProposals } from '@utils/collections/proposals';
 
 type PageDataLoaderOptions = { getAllVersions?: boolean };
 
@@ -20,6 +21,7 @@ export const pageDataLoader: Record<PageTypes, (options?: PageDataLoaderOptions)
   {
     agents: getAgents,
     adrs: getAdrs,
+    proposals: getProposals,
     events: getEvents,
     commands: getCommands,
     queries: getQueries,

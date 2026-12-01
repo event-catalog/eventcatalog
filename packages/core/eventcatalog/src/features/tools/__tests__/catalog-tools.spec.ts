@@ -1145,6 +1145,7 @@ describe('findResourcesByOwner', () => {
       expect(result.resources.some((r: ResourceResult) => r.collection === 'events')).toBe(true);
       expect(result.resources.some((r: ResourceResult) => r.collection === 'services')).toBe(true);
       expect(result.resources.some((r: ResourceResult) => r.collection === 'adrs')).toBe(true);
+      expect(result.resources.some((r: ResourceResult) => r.collection === 'proposals')).toBe(true);
       expect(result.resources.some((r: ResourceResult) => r.collection === 'containers')).toBe(true);
       expect(result.resources.some((r: ResourceResult) => r.collection === 'diagrams')).toBe(true);
     }

@@ -72,6 +72,26 @@ const teamOwnedSystem = {
   },
 };
 
+const userOwnedProposal = {
+  id: 'split-orders-0.1.0',
+  collection: 'proposals',
+  filePath: 'proposals/split-orders/index.mdx',
+  data: { id: 'split-orders', name: 'Split orders', version: '0.1.0', status: 'in-review', owners: [{ id: 'dave' }] },
+};
+
+const teamOwnedProposal = {
+  id: 'real-time-indexing-1.0.0',
+  collection: 'proposals',
+  filePath: 'proposals/real-time-indexing/index.mdx',
+  data: {
+    id: 'real-time-indexing',
+    name: 'Real-time indexing',
+    version: '1.0.0',
+    status: 'accepted',
+    owners: [{ id: 'platform' }],
+  },
+};
+
 vi.mock('astro:content', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('astro:content')>()),
@@ -85,6 +105,8 @@ vi.mock('astro:content', async (importOriginal) => {
           return Promise.resolve([userOwnedAdr, teamOwnedAdr]);
         case 'systems':
           return Promise.resolve([userOwnedSystem, teamOwnedSystem]);
+        case 'proposals':
+          return Promise.resolve([userOwnedProposal, teamOwnedProposal]);
         default:
           return Promise.resolve([]);
       }
@@ -161,6 +183,7 @@ describe('getOwnedResources', () => {
       'commands',
       'queries',
       'adrs',
+      'proposals',
     ]);
     expect(groups.find(({ collection }) => collection === 'services')?.items).toEqual([currentService]);
     expect(groups.find(({ collection }) => collection === 'systems')?.items).toEqual([teamOwnedSystem]);
@@ -184,5 +207,37 @@ describe('user Owned Resources', () => {
 
     expect(systems.map((system: any) => system.data.id)).toEqual(['CoreMonolith', 'PaymentsPlatform']);
     expect(ownsResources(dave)).toBe(true);
+  });
+});
+
+describe('user and team proposal ownership', () => {
+  it('lists the proposals a user owns, and the proposals their teams own, on the user profile', async () => {
+    const { getUsers } = await import('../../collections/users');
+
+    const users = await getUsers();
+
+    expect((users[0].data as any).ownedProposals.map((proposal: any) => proposal.data.id).sort()).toEqual([
+      'real-time-indexing',
+      'split-orders',
+    ]);
+  });
+
+  it('lists the proposals a team owns on the team profile', async () => {
+    const { getTeams } = await import('../../collections/teams');
+
+    const teams = await getTeams();
+
+    expect((teams[0].data as any).ownedProposals.map((proposal: any) => proposal.data.id)).toEqual(['real-time-indexing']);
+  });
+
+  it('an owner of only proposals has an Owned Resources page, with the proposals in it', async () => {
+    const { getTeams } = await import('../../collections/teams');
+    const { getOwnedResources, ownsResources } = await import('../../collections/owned-resources');
+
+    const [team] = await getTeams();
+    const onlyProposals = { ...team, data: { ...team.data, ownedAdrs: [], ownedSystems: [] } };
+
+    expect(ownsResources(onlyProposals)).toBe(true);
+    expect(getOwnedResources(onlyProposals).find(({ collection }) => collection === 'proposals')?.items).toHaveLength(1);
   });
 });

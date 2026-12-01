@@ -706,6 +706,47 @@ describe('validateReferences', () => {
       expect(errors).toHaveLength(0);
     });
 
+    it('validates the resources, decision records and proposals a proposal links to, and the proposals on a domain', () => {
+      const parsedFiles: ParsedFile[] = [
+        createParsedFile('proposal', 'split-orders', {
+          id: 'split-orders',
+          version: '0.1.0',
+          authors: ['dboyne'],
+          impacts: [{ type: 'service', id: 'order-service' }],
+          decisions: [{ id: 'adr-001' }],
+          supersedes: [{ id: 'single-warehouse-orders' }],
+        }),
+        createParsedFile('proposal', 'single-warehouse-orders', { id: 'single-warehouse-orders', version: '1.0.0' }),
+        createParsedFile('domain', 'ordering', { id: 'ordering', version: '1.0.0', proposals: [{ id: 'split-orders' }] }),
+        createParsedFile('adr', 'adr-001', { id: 'adr-001', version: '1.0.0' }),
+        createParsedFile('service', 'order-service', { id: 'order-service', version: '1.0.0' }),
+        createParsedFile('user', 'dboyne', { id: 'dboyne' }),
+      ];
+
+      expect(validateReferences(parsedFiles)).toHaveLength(0);
+    });
+
+    it('reports a proposal that a domain lists but is not in the catalog, and a missing proposal a proposal supersedes', () => {
+      const parsedFiles: ParsedFile[] = [
+        createParsedFile('proposal', 'split-orders', {
+          id: 'split-orders',
+          version: '0.1.0',
+          supersedes: [{ id: 'missing-proposal' }],
+        }),
+        createParsedFile('domain', 'ordering', {
+          id: 'ordering',
+          version: '1.0.0',
+          proposals: [{ id: 'another-missing-proposal' }],
+        }),
+      ];
+
+      expect(
+        validateReferences(parsedFiles)
+          .map((error) => error.field)
+          .sort()
+      ).toEqual(['proposals[0]', 'supersedes[0]']);
+    });
+
     it('should validate user and team owned agent and system references', () => {
       const parsedFiles: ParsedFile[] = [
         createParsedFile('user', 'dboyne', {

@@ -161,6 +161,37 @@ describe('extractResourceInfo', () => {
     expect(catalogFiles.some((file) => file.resourceType === 'container' && file.resourceId === 'customer-db')).toBe(true);
   });
 
+  it('scans proposals anywhere in the catalog as proposals, and never as the domain or system they sit in', async () => {
+    const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), 'eventcatalog-linter-scanner-'));
+    const files = [
+      'proposals/graphql-gateway/index.mdx',
+      'domains/ordering/index.mdx',
+      'domains/ordering/proposals/split-orders/index.mdx',
+      'domains/catalog/systems/search-system/index.mdx',
+      'domains/catalog/systems/search-system/proposals/real-time-indexing/index.mdx',
+      'domains/catalog/systems/search-system/proposals/real-time-indexing/versioned/0.1.0/index.mdx',
+    ];
+
+    await Promise.all(
+      files.map(async (file) => {
+        const filePath = path.join(rootDir, file);
+        await fs.mkdir(path.dirname(filePath), { recursive: true });
+        await fs.writeFile(filePath, '---\nid: test\nname: Test\nversion: 1.0.0\n---\n');
+      })
+    );
+
+    const catalogFiles = await scanCatalogFiles(rootDir);
+    const byType = (type: string) =>
+      catalogFiles
+        .filter((file) => file.resourceType === type)
+        .map((file) => `${file.resourceId}${file.version ? `@${file.version}` : ''}`)
+        .sort();
+
+    expect(byType('proposal')).toEqual(['graphql-gateway', 'real-time-indexing', 'real-time-indexing@0.1.0', 'split-orders']);
+    expect(byType('system')).toEqual(['search-system']);
+    expect(byType('domain')).toEqual(['ordering']);
+  });
+
   it('should scan root-scoped resources inside federated catalogs', async () => {
     const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), 'eventcatalog-linter-scanner-'));
     const sourceDir = 'federated/event-catalog--payments--abc123';

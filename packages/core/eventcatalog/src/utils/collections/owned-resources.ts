@@ -3,7 +3,16 @@ import type { CollectionEntry } from 'astro:content';
 // What a team or user owns, as shown on their Owned Resources page, their sidebar and the
 // counts on their overview page. Reads the owned* fields that getTeams and getUsers attach.
 
-export type OwnedResourceCollection = 'domains' | 'systems' | 'agents' | 'services' | 'events' | 'commands' | 'queries' | 'adrs';
+export type OwnedResourceCollection =
+  | 'domains'
+  | 'systems'
+  | 'agents'
+  | 'services'
+  | 'events'
+  | 'commands'
+  | 'queries'
+  | 'adrs'
+  | 'proposals';
 
 type ResourceOwnerEntry = { data: Record<string, unknown> };
 
@@ -17,6 +26,7 @@ const OWNED_GROUPS: Array<{ collection: OwnedResourceCollection; key: string }> 
   { collection: 'commands', key: 'ownedCommands' },
   { collection: 'queries', key: 'ownedQueries' },
   { collection: 'adrs', key: 'ownedAdrs' },
+  { collection: 'proposals', key: 'ownedProposals' },
 ];
 
 const isCurrentVersion = (entry: { filePath?: string }) => !entry.filePath?.includes('versioned');

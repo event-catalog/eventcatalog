@@ -24,6 +24,9 @@ const containers = await getCollection('containers');
 
 const entities = await getCollection('entities');
 
+const adrs = await getCollection('adrs');
+const proposals = await getCollection('proposals');
+
 const customDocs = await getCollection('customPages');
 const resourceDocsList = await getResourceDocs();
 
@@ -169,6 +172,18 @@ export const GET: APIRoute = async ({ params, request }) => {
     containers.map((item) => formatVersionedItem(item, 'containers')).join('\n'),
     '\n## Entities',
     renderEntities(baseUrl),
+    ...(adrs.length > 0
+      ? [
+          '\n## Architecture Decision Records',
+          adrs.map((item) => formatVersionedItem(item, 'adrs', `status - ${item.data.status}`)).join('\n'),
+        ]
+      : []),
+    ...(proposals.length > 0
+      ? [
+          '\n## Proposals',
+          proposals.map((item) => formatVersionedItem(item, 'proposals', `status - ${item.data.status}`)).join('\n'),
+        ]
+      : []),
     '\n## Teams',
     teams.map((item) => formatSimpleItem(item, 'teams')).join('\n'),
     '\n## Users',

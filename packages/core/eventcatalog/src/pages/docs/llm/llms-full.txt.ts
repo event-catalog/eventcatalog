@@ -20,7 +20,9 @@ type AllowedCollections =
   | 'flows'
   | 'containers'
   | 'ubiquitousLanguages'
-  | 'resourceDocs';
+  | 'resourceDocs'
+  | 'adrs'
+  | 'proposals';
 
 const events = await getCollection('events');
 const commands = await getCollection('commands');
@@ -38,6 +40,8 @@ const containers = await getCollection('containers');
 const ubiquitousLanguages = await getCollection('ubiquitousLanguages');
 const customDocs = await getCollection('customPages');
 const resourceDocs = await getCollection('resourceDocs');
+const adrs = await getCollection('adrs');
+const proposals = await getCollection('proposals');
 
 export const GET: APIRoute = async ({ params, request }) => {
   if (!isLLMSTxtEnabled()) {
@@ -59,6 +63,8 @@ export const GET: APIRoute = async ({ params, request }) => {
     ...containers,
     ...flows,
     ...ubiquitousLanguages,
+    ...adrs,
+    ...proposals,
   ];
 
   resources.push(...(customDocs as CollectionEntry<AllowedCollections>[]));

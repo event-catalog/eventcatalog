@@ -1,0 +1,32 @@
+---
+id: split-orders-current-vs-proposed
+name: 'Split orders: today vs proposed'
+summary: What happens today when no single warehouse has every item in stock, and what happens with the proposal.
+owners:
+  - ordering-platform
+version: 0.1.0
+---
+
+## Today
+
+```mermaid
+flowchart LR
+    A[Order placed] --> B{One warehouse has<br/>every item?}
+    B -- Yes --> C[Fulfil from that warehouse]
+    B -- No --> D[Put order on hold]
+    D --> E{Stock arrives<br/>within 48 hours?}
+    E -- Yes --> C
+    E -- No --> F[Cancel order]
+```
+
+## Proposed
+
+```mermaid
+flowchart LR
+    A[Order placed] --> B{One warehouse has<br/>every item?}
+    B -- Yes --> C[Fulfil from that warehouse]
+    B -- No --> G{Warehouses together<br/>have every item?}
+    G -- Yes --> H[Split into shipments]
+    H --> I[Fulfil each shipment<br/>from its warehouse]
+    G -- No --> D[Put order on hold]
+```

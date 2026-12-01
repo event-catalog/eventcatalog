@@ -15,6 +15,7 @@ export class Page extends HybridPage {
     const itemTypes: PageTypes[] = [
       'agents',
       'adrs',
+      'proposals',
       'events',
       'commands',
       'queries',

@@ -41,6 +41,8 @@ export const getColorForCollection = (collection: string): CollectionColor => {
       return 'sky';
     case 'adrs':
       return 'purple';
+    case 'proposals':
+      return 'yellow';
     case 'services':
       return 'pink';
     case 'data-products':

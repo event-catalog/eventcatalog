@@ -1,0 +1,41 @@
+---
+id: real-time-search-indexing
+name: Real-time search indexing from product events
+summary: Index product changes as they happen from the product events, and drop the nightly full re-index.
+version: 1.0.0
+status: accepted
+date: 2026-09-02
+authors:
+  - dboyne
+owners:
+  - product-platform
+  - search-platform
+impacts:
+  - type: system
+    id: search-system
+  - type: service
+    id: search-indexer
+  - type: service
+    id: product-search-publisher
+  - type: event
+    id: product-updated
+  - type: container
+    id: search-index
+diagrams:
+  - id: real-time-indexing-pipeline
+supersedes:
+  - id: hourly-search-reindex
+decisions:
+  - id: adr-001-use-transactional-outbox
+  - id: adr-003-offload-async-work-to-worker
+---
+
+## Problem
+
+Search is rebuilt every night from the [[container|product-database]]. A price or stock change can take up to 24 hours to show in search results.
+
+## Proposal
+
+The [[service|search-indexer]] consumes [[event|product-updated]] and updates the [[container|search-index]] as each change happens. The nightly job only checks for drift.
+
+Two decisions came out of the review: publish the product events through a transactional outbox, so none are lost, and move the work off the request path to a worker.

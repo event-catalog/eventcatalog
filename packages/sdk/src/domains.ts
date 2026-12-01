@@ -93,6 +93,7 @@ export const getDomains =
         '**/containers/**',
         '**/data-products/**',
         '**/adrs/**',
+        '**/proposals/**',
         '**/diagrams/**',
         '**/channels/**',
       ],

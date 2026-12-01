@@ -4,6 +4,7 @@ import { glob as globPackage } from 'glob';
 import { v4 as uuidv4 } from 'uuid';
 import { badge, ownerReference } from './content.config-shared-collections';
 import { ADR_STATUS_VALUES } from './utils/collections/adr-constants';
+import { PROPOSAL_STATUS_VALUES } from './utils/collections/proposal-constants';
 import fs from 'fs';
 import path from 'path';
 import { userTeamDirectoryLoader } from './features/directory/user-team-directory';
@@ -582,6 +583,49 @@ const adrs = defineCollection({
   ),
 });
 
+// Proposals are ideas and designs that haven't been decided or built yet. They point at the
+// resources they could impact and the decision records that came out of them.
+const proposalStatus = z.enum(PROPOSAL_STATUS_VALUES, {
+  error: (issue) =>
+    issue.input === undefined ? `Required: one of ${PROPOSAL_STATUS_VALUES.map((value) => `"${value}"`).join(', ')}` : undefined,
+});
+
+const proposals = defineCollection({
+  loader: globWithSafeWatcher({
+    pattern: withIgnoredBuildArtifacts(['**/proposals/*/index.(md|mdx)', '**/proposals/*/versioned/*/index.(md|mdx)']),
+    base: catalogRoot,
+    generateId: ({ data }) => `${data.id}-${data.version}`,
+  }),
+  schema: withExtensionProperties(
+    z
+      .object({
+        status: proposalStatus,
+        date: adrDate.optional(),
+        authors: z.array(ownerReference).optional(),
+        impacts: z.array(adrResourcePointer).optional(),
+        decisions: z.array(adrPointer).optional(),
+        // The proposals this one replaces, and the ones that replace it, so the history can be followed
+        supersedes: z.array(adrPointer).optional(),
+        supersededBy: z.array(adrPointer).optional(),
+        detailsPanel: z
+          .object({
+            status: detailPanelPropertySchema.optional(),
+            date: detailPanelPropertySchema.optional(),
+            authors: detailPanelPropertySchema.optional(),
+            impacts: detailPanelPropertySchema.optional(),
+            decisions: detailPanelPropertySchema.optional(),
+            diagrams: detailPanelPropertySchema.optional(),
+            relationships: detailPanelPropertySchema.optional(),
+            owners: detailPanelPropertySchema.optional(),
+            repository: detailPanelPropertySchema.optional(),
+            changelog: detailPanelPropertySchema.optional(),
+          })
+          .optional(),
+      })
+      .extend(baseSchema.shape)
+  ),
+});
+
 // 1) Put this near your other enums/utilities
 const containerTypeEnum = z.enum([
   // Core
@@ -716,6 +760,8 @@ const domains = defineCollection({
         entities: z.array(pointer).optional(),
         'data-products': z.array(pointer).optional(),
         flows: z.array(pointer).optional(),
+        // Proposals that belong to this domain, listed on its Proposals page
+        proposals: z.array(pointer).optional(),
         sends: z.array(sendsPointer).optional(),
         receives: z.array(receivesPointer).optional(),
         detailsPanel: z
@@ -780,6 +826,7 @@ const systems = defineCollection({
       '!**/systems/**/diagrams/**',
       '!**/systems/**/data-products/**',
       '!**/systems/**/adrs/**',
+      '!**/systems/**/proposals/**',
       '!**/systems/**/docs/**',
     ]),
     base: catalogRoot,
@@ -796,6 +843,8 @@ const systems = defineCollection({
         scope: z.enum(['internal', 'external']).optional().default('internal'),
         services: z.array(pointer).optional(),
         flows: z.array(pointer).optional(),
+        // Proposals that belong to this system, listed on its Proposals page
+        proposals: z.array(pointer).optional(),
         entities: z.array(pointer).optional(),
         containers: z.array(pointer).optional(),
         relationships: z.array(systemRelationshipPointer).optional(),
@@ -1189,7 +1238,7 @@ const sidebars = defineCollection({
     // sidebar.json elsewhere in the project — or the public/generated mirror — is ignored.
     pattern: withIgnoredBuildArtifacts(
       withFederatedContent([
-        '{services,events,commands,queries,flows,containers,channels,entities,data-products,systems,agents,adrs}/**/sidebar.json',
+        '{services,events,commands,queries,flows,containers,channels,entities,data-products,systems,agents,adrs,proposals}/**/sidebar.json',
         'domains/**/sidebar.json',
       ])
     ),
@@ -1229,6 +1278,7 @@ export const collections = {
   services,
   agents,
   adrs,
+  proposals,
   channels,
   users,
   teams,

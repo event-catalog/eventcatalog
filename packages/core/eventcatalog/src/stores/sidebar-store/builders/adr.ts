@@ -12,6 +12,7 @@ import type { NavNode, ResourceGroupContext } from './shared';
 import {
   buildAttachmentsSection,
   buildOwnersSection,
+  buildPeopleSection,
   buildQuickReferenceSection,
   buildRepositorySection,
   shouldRenderSideBarSection,
@@ -36,6 +37,8 @@ const firstClassResourceCollections = [
   'diagrams',
   'data-products',
 ] as const;
+
+type AdrResourcePointer = NonNullable<Adr['data']['appliesTo']>[number];
 
 const getCollectionForAdrResourceType = (type: string) => {
   const match = Object.entries(collectionToResourceMap).find(([, resourceType]) => resourceType === type);
@@ -64,8 +67,9 @@ const getResourcesForCollection = (collection: string, context: ResourceGroupCon
   return resourcesByCollection[collection as (typeof firstClassResourceCollections)[number]] || [];
 };
 
-const resolveAppliedResourceRefs = (adr: Adr, context: ResourceGroupContext) => {
-  return (adr.data.appliesTo || [])
+/** Sidebar node keys for the resources a set of `{ type, id, version }` pointers point at (missing ones are dropped). */
+export const resolveResourcePointerRefs = (pointers: AdrResourcePointer[] | undefined, context: ResourceGroupContext) => {
+  return (pointers || [])
     .map((pointer) => {
       const collection = getCollectionForAdrResourceType(pointer.type);
       if (!collection) return undefined;
@@ -85,21 +89,6 @@ const buildAdrRelationshipSection = (title: string, icon: string, refs: Adr[]): 
     title,
     icon,
     pages: refs.map(getAdrNodeKey),
-  };
-};
-
-const buildDecisionMakersSection = (decisionMakers: any[]): NavNode | null => {
-  if (decisionMakers.length === 0) return null;
-
-  return {
-    type: 'group',
-    title: 'Decision makers',
-    icon: 'UserCheck',
-    pages: decisionMakers.map((owner) => ({
-      type: 'item',
-      title: owner?.data.name ?? '',
-      href: buildUrl(`/docs/${owner?.collection}/${owner?.data.id}`),
-    })),
   };
 };
 
@@ -140,7 +129,7 @@ export const DEFAULT_ADR_SECTION_ORDER: AdrSectionKey[] = [
 
 export const buildAdrSections = (adr: Adr, owners: any[], decisionMakers: any[], context: ResourceGroupContext): AdrSections => {
   const relationships = getAdrRelationships(adr, context.adrs);
-  const appliesToRefs = resolveAppliedResourceRefs(adr, context);
+  const appliesToRefs = resolveResourcePointerRefs(adr.data.appliesTo, context);
   const hasAttachments = adr.data.attachments && adr.data.attachments.length > 0;
   const renderOwners = owners.length > 0 && shouldRenderSideBarSection(adr, 'owners');
   const renderDecisionMakers = decisionMakers.length > 0 && shouldRenderSideBarSection(adr, 'decisionMakers');
@@ -176,7 +165,7 @@ export const buildAdrSections = (adr: Adr, owners: any[], decisionMakers: any[],
     'related-decisions': renderRelationships
       ? buildAdrRelationshipSection('Related decisions', 'Link', resolveAdrPointers(adr.data.related, context.adrs))
       : null,
-    'decision-makers': renderDecisionMakers ? buildDecisionMakersSection(decisionMakers) : null,
+    'decision-makers': renderDecisionMakers ? buildPeopleSection('Decision makers', 'UserCheck', decisionMakers) : null,
     owners: renderOwners ? buildOwnersSection(owners) : null,
     code: renderRepository ? buildRepositorySection(adr.data.repository as { url: string; language: string }) : null,
     attachments: hasAttachments ? buildAttachmentsSection(adr.data.attachments as any[]) : null,

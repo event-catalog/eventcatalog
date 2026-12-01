@@ -37,6 +37,7 @@ const TYPE_LABELS: Record<string, string> = {
   flows: 'Flows',
   'data-products': 'Data Products',
   adrs: 'Decision Records',
+  proposals: 'Proposals',
   teams: 'Teams',
   users: 'Users',
 };
@@ -52,6 +53,7 @@ const DISCOVER_TYPES = [
   'containers',
   'data-products',
   'adrs',
+  'proposals',
 ];
 const typeHref = (type: string) =>
   DISCOVER_TYPES.includes(type)

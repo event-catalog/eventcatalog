@@ -32,6 +32,7 @@ export const RESOURCE_DIRECTORY_NAMES = [
   'data-products',
   'diagrams',
   'adrs',
+  'proposals',
   'users',
   'teams',
 ] as const;

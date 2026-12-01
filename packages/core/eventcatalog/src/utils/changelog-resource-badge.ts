@@ -7,7 +7,7 @@ import {
   RectangleGroupIcon,
   ServerIcon,
 } from '@heroicons/react/24/outline';
-import { Bot, Box, ClipboardList, DatabaseIcon, Group, Package } from 'lucide-react';
+import { Bot, Box, ClipboardList, DatabaseIcon, Group, Lightbulb, Package } from 'lucide-react';
 import type { PageTypes } from '@types';
 
 export type ChangelogResourceBadge = {
@@ -32,6 +32,7 @@ export const changelogResourceCollections = [
   'channels',
   'entities',
   'adrs',
+  'proposals',
   'data-products',
 ] as const satisfies readonly PageTypes[];
 
@@ -50,6 +51,7 @@ const changelogResourceBadges: Record<ChangelogResourceCollection, ChangelogReso
   channels: { content: 'Channel', icon: ArrowsRightLeftIcon, textColor: 'gray' },
   entities: { content: 'Entity', icon: Box, textColor: 'gray' },
   adrs: { content: 'Decision Record', icon: ClipboardList, textColor: 'gray' },
+  proposals: { content: 'Proposal', icon: Lightbulb, textColor: 'gray' },
   'data-products': { content: 'Data Product', icon: Package, textColor: 'gray' },
 };
 

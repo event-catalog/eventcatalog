@@ -135,6 +135,28 @@ describe('buildSystemNode', () => {
       expect((quickRef as any)?.pages).not.toContainEqual(expect.objectContaining({ title: 'Resources' }));
     });
 
+    it('links to the Proposals page when the system lists a proposal that is in the catalog', () => {
+      const system = createMockSystem({ proposals: [{ id: 'real-time-indexing', version: 'latest' }] } as any);
+      const result = buildSystemNode(system, [], {
+        ...emptyContext,
+        proposals: [{ collection: 'proposals', data: { id: 'real-time-indexing', version: '1.0.0' } }],
+      });
+
+      const quickRef = (result.pages as any[])?.find((p: any) => p.title === 'Quick Reference');
+      expect((quickRef as any)?.pages).toContainEqual({
+        type: 'item',
+        title: 'Proposals',
+        href: '/docs/systems/CoreMonolith/1.0.0/proposals',
+      });
+    });
+
+    it('does not link to the Proposals page when the system lists no proposals', () => {
+      const result = buildSystemNode(createMockSystem(), [], emptyContext);
+
+      const quickRef = (result.pages as any[])?.find((p: any) => p.title === 'Quick Reference');
+      expect((quickRef as any)?.pages).not.toContainEqual(expect.objectContaining({ title: 'Proposals' }));
+    });
+
     it('does not include a Changelog link when changelog is disabled', () => {
       const system = createMockSystem();
       const result = buildSystemNode(system, [], emptyContext);

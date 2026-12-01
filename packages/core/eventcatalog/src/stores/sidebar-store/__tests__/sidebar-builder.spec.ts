@@ -17,6 +17,8 @@ const mockAgents: any[] = [];
 const mockEvents: any[] = [];
 const mockSchemas: any[] = [];
 const mockUbiquitousLanguages: any[] = [];
+// NO SDK support for proposals yet, so we provide test fixtures directly.
+const mockProposals: any[] = [];
 
 declare global {
   interface Window {
@@ -136,6 +138,8 @@ vi.mock('astro:content', async (importOriginal) => {
           const { getAdrs } = utils(CATALOG_FOLDER);
           const adrs = (await getAdrs()) ?? [];
           return Promise.resolve(adrs.map((adr) => toAstroCollection(adr, 'adrs')));
+        case 'proposals':
+          return Promise.resolve(mockProposals.map((proposal) => toAstroCollection(proposal, 'proposals')));
         case 'ubiquitousLanguages':
           return Promise.resolve(
             mockUbiquitousLanguages.map((ubiquitousLanguage) => toAstroCollection(ubiquitousLanguage, 'ubiquitousLanguages'))
@@ -212,6 +216,7 @@ describe('getNestedSideBarData', () => {
     mockEvents.length = 0;
     mockSchemas.length = 0;
     mockUbiquitousLanguages.length = 0;
+    mockProposals.length = 0;
     fs.rmSync(CATALOG_FOLDER, { recursive: true, force: true });
     fs.mkdirSync(CATALOG_FOLDER, { recursive: true });
     // Remove any navigation data from teh config
@@ -256,6 +261,55 @@ describe('getNestedSideBarData', () => {
           pages: ['adr:superseded-decision:1.0.0'],
         }),
       ]);
+    });
+
+    it('lists proposals in the Proposals browse list, grouped by status with stable collapse keys', async () => {
+      mockProposals.push(
+        { id: 'rejected-idea', name: 'Rejected idea', version: '1.0.0', status: 'rejected' },
+        { id: 'idea-in-review', name: 'Idea in review', version: '0.1.0', status: 'in-review' },
+        { id: 'draft-idea', name: 'Draft idea', version: '0.1.0', status: 'draft' }
+      );
+
+      const navigationData = await getNestedSideBarData();
+      const proposalsNode = getNavigationConfigurationByKey('list:proposals', navigationData);
+
+      expect(navigationData.nodes['list:all']).toMatchObject({ pages: expect.arrayContaining(['list:proposals']) });
+      expect(proposalsNode).toMatchObject({ type: 'item', title: 'Proposals', icon: 'Lightbulb' });
+      expect(proposalsNode.pages).toEqual([
+        expect.objectContaining({
+          title: 'Draft',
+          collapseKey: 'proposals:status:draft',
+          pages: ['proposal:draft-idea:0.1.0'],
+        }),
+        expect.objectContaining({
+          title: 'In Review',
+          collapseKey: 'proposals:status:in-review',
+          pages: ['proposal:idea-in-review:0.1.0'],
+        }),
+        expect.objectContaining({
+          title: 'Rejected',
+          collapseKey: 'proposals:status:rejected',
+          pages: ['proposal:rejected-idea:1.0.0'],
+        }),
+      ]);
+    });
+
+    it('links to the latest version of a proposal from a key without a version', async () => {
+      mockProposals.push({ id: 'split-orders', name: 'Split orders', version: '0.2.0', status: 'in-review' });
+
+      const navigationData = await getNestedSideBarData();
+
+      expect(navigationData.nodes['proposal:split-orders']).toBe('proposal:split-orders:0.2.0');
+      expect(getNavigationConfigurationByKey('proposal:split-orders:0.2.0', navigationData)).toMatchObject({
+        title: 'Split orders',
+        badge: 'Proposal',
+      });
+    });
+
+    it('does not list Proposals in the browse section when the catalog has none', async () => {
+      const navigationData = await getNestedSideBarData();
+
+      expect(navigationData.nodes['list:proposals']).toBeUndefined();
     });
 
     it('renders a list of domains (that are not in a subdomain) as a root navigation item', async () => {

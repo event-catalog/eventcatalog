@@ -4,6 +4,8 @@ import type { CollectionEntry } from 'astro:content';
 import { getAgents } from '@utils/collections/agents';
 import { getAdrAliasNodeKey, getAdrNodeKey, getAdrs, type Adr } from '@utils/collections/adrs';
 import { ADR_STATUS_VALUES, formatAdrStatus } from '@utils/collections/adr-constants';
+import { getProposalAliasNodeKey, getProposalNodeKey, getProposals, type Proposal } from '@utils/collections/proposals';
+import { PROPOSAL_STATUS_VALUES, formatProposalStatus } from '@utils/collections/proposal-constants';
 import { getContainers } from '@utils/collections/containers';
 import { getDomains } from '@utils/collections/domains';
 import { getSystems } from '@utils/collections/systems';
@@ -30,6 +32,7 @@ import { buildContainerNode } from './builders/container';
 import { buildFlowNode } from './builders/flow';
 import { buildDataProductNode } from './builders/data-product';
 import { buildAdrNode } from './builders/adr';
+import { buildProposalNode } from './builders/proposal';
 import { buildEntityNode } from './builders/entity';
 import config from '@config';
 import { getDesigns } from '@utils/collections/designs';
@@ -79,6 +82,22 @@ const groupAdrsByStatus = (adrs: Adr[]): NavNode[] =>
       collapseKey: `adrs:status:${status}`,
       subtle: true,
       pages: [...adrsForStatus].sort(byResourceName).map(getAdrNodeKey),
+    });
+
+    return groups;
+  }, []);
+
+const groupProposalsByStatus = (proposals: Proposal[]): NavNode[] =>
+  PROPOSAL_STATUS_VALUES.reduce<NavNode[]>((groups, status) => {
+    const proposalsForStatus = proposals.filter((proposal) => proposal.data.status === status);
+    if (proposalsForStatus.length === 0) return groups;
+
+    groups.push({
+      type: 'group',
+      title: formatProposalStatus(status),
+      collapseKey: `proposals:status:${status}`,
+      subtle: true,
+      pages: [...proposalsForStatus].sort(byResourceName).map(getProposalNodeKey),
     });
 
     return groups;
@@ -299,6 +318,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     dataProducts,
     entities,
     adrs,
+    proposals,
     schemas,
     ubiquitousLanguages,
     resourceDocs,
@@ -320,6 +340,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     getDataProducts({ getAllVersions: false }),
     getEntities({ getAllVersions: false }),
     getAdrs({ getAllVersions: false }),
+    getProposals({ getAllVersions: false }),
     getCollection('schemas'),
     getCollection('ubiquitousLanguages'),
     getResourceDocs(),
@@ -356,6 +377,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     dataProducts,
     entities,
     adrs,
+    proposals,
     users,
     teams,
     resourceDocs,
@@ -433,6 +455,18 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
         adr,
         owners: owners.filter((o) => o !== undefined),
         decisionMakers: decisionMakers.filter((o) => o !== undefined),
+      };
+    })
+  );
+
+  const proposalsWithOwners = await Promise.all(
+    proposals.map(async (proposal) => {
+      const owners = await Promise.all((proposal.data.owners || []).map((owner) => getOwner(owner)));
+      const authors = await Promise.all((proposal.data.authors || []).map((author) => getOwner(author)));
+      return {
+        proposal,
+        owners: owners.filter((o) => o !== undefined),
+        authors: authors.filter((o) => o !== undefined),
       };
     })
   );
@@ -712,6 +746,20 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
       });
       if (adr.data.latestVersion === adr.data.version) {
         acc[getAdrAliasNodeKey(adr)] = versionedKey;
+      }
+      return acc;
+    },
+    {} as Record<string, NavNode | string>
+  );
+
+  const proposalNodes = proposalsWithOwners.reduce(
+    (acc, { proposal, owners, authors }) => {
+      const versionedKey = getProposalNodeKey(proposal);
+      acc[versionedKey] = buildProposalNode(proposal, owners, authors, context, {
+        sidebar: getSidebarForResource(customSidebars, proposal),
+      });
+      if (proposal.data.latestVersion === proposal.data.version) {
+        acc[getProposalAliasNodeKey(proposal)] = versionedKey;
       }
       return acc;
     },
@@ -1042,6 +1090,13 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     pages: groupAdrsByStatus(adrs),
   });
 
+  const proposalsList = createLeaf(proposals, {
+    type: 'item',
+    title: 'Proposals',
+    icon: 'Lightbulb',
+    pages: groupProposalsByStatus(proposals),
+  });
+
   const internalServices = services.filter((service) => !service.data.externalSystem);
   const externalServices = services.filter((service) => service.data.externalSystem);
 
@@ -1170,6 +1225,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     'list:services',
     'list:agents',
     'list:adrs',
+    'list:proposals',
     'list:external-systems',
     'list:messages',
     'list:channels',
@@ -1186,6 +1242,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     servicesList,
     agentsList,
     adrsList,
+    proposalsList,
     externalSystemsList,
     messagesList,
     channelList,
@@ -1234,6 +1291,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     ...(servicesList ? { 'list:services': servicesList } : {}),
     ...(agentsList ? { 'list:agents': agentsList } : {}),
     ...(adrsList ? { 'list:adrs': adrsList } : {}),
+    ...(proposalsList ? { 'list:proposals': proposalsList } : {}),
     ...(externalSystemsList ? { 'list:external-systems': externalSystemsList } : {}),
     ...(eventsList ? { 'list:events': eventsList } : {}),
     ...(commandsList ? { 'list:commands': commandsList } : {}),
@@ -1276,6 +1334,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     ...systemNodes,
     ...agentNodes,
     ...adrNodes,
+    ...proposalNodes,
     ...serviceNodes,
     ...messageNodes,
     ...channelNodes,

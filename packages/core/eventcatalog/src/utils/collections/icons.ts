@@ -11,7 +11,7 @@ import {
   VariableIcon,
   CubeIcon,
 } from '@heroicons/react/24/outline';
-import { BookText, Bot, Box, ClipboardList, DatabaseIcon, Group } from 'lucide-react';
+import { BookText, Bot, Box, ClipboardList, DatabaseIcon, Group, Lightbulb } from 'lucide-react';
 import { getColorForCollection } from '@utils/collection-colors';
 
 export const getIconForCollection = (collection: string) => {
@@ -24,6 +24,8 @@ export const getIconForCollection = (collection: string) => {
       return Bot;
     case 'adrs':
       return ClipboardList;
+    case 'proposals':
+      return Lightbulb;
     case 'services':
       return ServerIcon;
     case 'events':

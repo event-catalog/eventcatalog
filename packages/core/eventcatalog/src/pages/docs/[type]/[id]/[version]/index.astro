@@ -48,6 +48,8 @@ import {
   isDeprecatedAdr,
   isSupersededAdr,
 } from '@utils/collections/adrs';
+import { createProposalStatusBadge, isProposalCollection, PROPOSAL_STATUS } from '@utils/collections/proposal-constants';
+import { getProposalRelationships, getProposals } from '@utils/collections/proposals';
 import { getSchemasFromResource } from '@utils/collections/schemas';
 import { getIcon } from '@utils/badges';
 import { buildUrl, buildEditUrlForResource } from '@utils/url-builder';
@@ -85,6 +87,10 @@ const isAdrPage = isAdrCollection(props.collection);
 const allAdrs = isAdrPage ? await getAdrs({ getAllVersions: true }) : [];
 const adrRelationships = isAdrPage ? getAdrRelationships(props as any, allAdrs) : null;
 const supersededByAdrs = adrRelationships?.supersededBy || [];
+const isProposalPage = isProposalCollection(props.collection);
+const supersededByProposals = isProposalPage
+  ? getProposalRelationships(props as any, await getProposals({ getAllVersions: false })).supersededBy
+  : [];
 
 const pageTitle = `${props.collection} | ${props.data.name}`.replace(/^\w/, (c) => c.toUpperCase());
 const contentBadges = props.data.badges || [];
@@ -162,6 +168,13 @@ const getBadge = () => {
 
   if (isAdrPage) {
     return [createResourceBadge(formatAdrDate(props.data.date), CalendarDays), createAdrStatusBadge(props.data.status)];
+  }
+
+  if (isProposalPage) {
+    return [
+      ...(props.data.date ? [createResourceBadge(formatAdrDate(props.data.date), CalendarDays)] : []),
+      createProposalStatusBadge(props.data.status),
+    ];
   }
 
   if (props.collection === 'containers') {
@@ -388,7 +401,7 @@ const httpMethodStyle = httpOperation?.method
   : undefined;
 
 // This will render the graph for this page. Flow pages can already render their graph explicitly via <Flow />.
-if (!isAdrPage && !hasCurrentFlowEmbed && !hasCurrentPageNodeGraph) {
+if (!isAdrPage && !isProposalPage && !hasCurrentFlowEmbed && !hasCurrentPageNodeGraph) {
   nodeGraphs.push({
     ...currentPageNodeGraph,
     search: true,
@@ -503,6 +516,32 @@ if (!isAdrPage && !hasCurrentFlowEmbed && !hasCurrentPageNodeGraph) {
                       <p>This architecture decision has been marked as superseded.</p>
                     )}
                   </div>
+                </Admonition>
+              )
+            }
+
+            {
+              supersededByProposals.length > 0 && (
+                <Admonition type="warning" title="This proposal has been superseded">
+                  <p>
+                    It has been replaced by{' '}
+                    {supersededByProposals.map((proposal: any, index: number) => (
+                      <>
+                        <a class="underline" href={buildUrl(`/docs/proposals/${proposal.data.id}/${proposal.data.version}`)}>
+                          {proposal.data.name}
+                        </a>
+                        {index < supersededByProposals.length - 1 ? ', ' : '.'}
+                      </>
+                    ))}
+                  </p>
+                </Admonition>
+              )
+            }
+
+            {
+              isProposalPage && props.data.status === PROPOSAL_STATUS.REJECTED && (
+                <Admonition type="warning" title="This proposal was rejected">
+                  <p>This proposal has been reviewed and rejected. It's kept here as a record of the idea.</p>
                 </Admonition>
               )
             }

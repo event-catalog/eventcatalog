@@ -219,6 +219,8 @@ export const findNodeKeyByUrl = (
     { pattern: /^\/visualiser\/agents\/([^/]+)\/([^/]+)/, type: 'agent' },
     // Decision Records
     { pattern: /^\/docs\/adrs\/([^/]+)\/([^/]+)/, type: 'adr' },
+    // Proposals
+    { pattern: /^\/docs\/proposals\/([^/]+)\/([^/]+)/, type: 'proposal' },
     // Services
     { pattern: /^\/docs\/services\/([^/]+)\/([^/]+)/, type: 'service' },
     { pattern: /^\/architecture\/services\/([^/]+)\/([^/]+)/, type: 'service' },

@@ -1,0 +1,53 @@
+---
+import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DocsBreadcrumb from '@components/DocsBreadcrumb.astro';
+import { buildUrl } from '@utils/url-builder';
+import { ResourcesTable } from '@components/Tables/Resources/ResourcesTable';
+import { toResourceItem } from '@components/Tables/Resources/resource-items';
+import { createProposalStatusBadge, getProposals, resolveProposalPointers } from '@utils/collections/proposals';
+import { Page } from './_index.data';
+
+export const prerender = Page.prerender;
+export const getStaticPaths = Page.getStaticPaths;
+
+const owner = await Page.getData(Astro);
+if (!owner) return Astro.rewrite('/404');
+
+const { data } = owner;
+const proposals = resolveProposalPointers(data.proposals, await getProposals({ getAllVersions: false }));
+
+const rows = proposals.map((proposal) => ({
+  ...toResourceItem('proposals', proposal, new Set()),
+  status: createProposalStatusBadge(proposal.data.status),
+}));
+---
+
+<VerticalSideBarLayout title={`${data.name} | Proposals`}>
+  <style is:global>
+    :root[data-embedded='true'] #proposals-page {
+      height: 100dvh !important;
+    }
+  </style>
+  {/* Laid out like the Resources page: the table fills the viewport so it can paginate. */}
+  <main
+    id="proposals-page"
+    class="flex h-full min-h-0 flex-col overflow-hidden bg-[rgb(var(--ec-page-bg))]"
+    style="margin-left: calc(var(--ec-app-content-padding-left, 5rem) * -1); margin-right: calc(var(--ec-app-content-padding-right, 5rem) * -1); height: calc(100dvh - var(--ec-header-offset));"
+  >
+    <div class="shrink-0 px-10 pt-7">
+      <DocsBreadcrumb
+        collection={owner.collection}
+        items={[
+          { label: data.name ?? data.id, href: buildUrl(`/docs/${owner.collection}/${data.id}/${data.version}`) },
+          { label: 'Proposals' },
+        ]}
+      />
+    </div>
+    <ResourcesTable
+      resources={rows}
+      title={`${data.name} Proposals`}
+      description={`${rows.length} ${rows.length === 1 ? 'proposal' : 'proposals'} for ${data.name}.`}
+      client:only="react"
+    />
+  </main>
+</VerticalSideBarLayout>

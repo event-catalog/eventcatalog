@@ -47,6 +47,7 @@ interface PagefindResult {
 
 const docsPathByType: Record<string, string> = {
   adr: 'adrs',
+  proposal: 'proposals',
   agent: 'agents',
   channel: 'channels',
   command: 'commands',

@@ -12,6 +12,7 @@ export class Page extends HybridPage {
     const { getFlows } = await import('@utils/collections/flows');
     const { getAgents } = await import('@utils/collections/agents');
     const { getAdrs } = await import('@utils/collections/adrs');
+    const { getProposals } = await import('@utils/collections/proposals');
     const { getServices } = await import('@utils/collections/services');
     const { getDataProducts } = await import('@utils/collections/data-products');
 
@@ -22,6 +23,7 @@ export class Page extends HybridPage {
       ...pageDataLoader,
       agents: getAgents,
       adrs: getAdrs,
+      proposals: getProposals,
       flows: getFlows,
       services: getInternalServices,
       'external-systems': getExternalServices,
@@ -32,6 +34,7 @@ export class Page extends HybridPage {
       'events',
       'agents',
       'adrs',
+      'proposals',
       'commands',
       'queries',
       'domains',
@@ -65,6 +68,7 @@ export class Page extends HybridPage {
     const { getFlows } = await import('@utils/collections/flows');
     const { getAgents } = await import('@utils/collections/agents');
     const { getAdrs } = await import('@utils/collections/adrs');
+    const { getProposals } = await import('@utils/collections/proposals');
     const { getServices } = await import('@utils/collections/services');
     const { getDataProducts } = await import('@utils/collections/data-products');
 
@@ -75,6 +79,7 @@ export class Page extends HybridPage {
       ...pageDataLoader,
       agents: getAgents,
       adrs: getAdrs,
+      proposals: getProposals,
       flows: getFlows,
       services: getInternalServices,
       'external-systems': getExternalServices,
