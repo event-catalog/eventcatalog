@@ -56,7 +56,7 @@ export const getUsers = async (): Promise<User[]> => {
 
   const addToIndex = (items: CollectionEntry<CollectionTypes>[]) => {
     for (const item of items) {
-      if (item.data.owners) {
+      if (item.data.owners && !item.filePath?.includes('versioned')) {
         for (const owner of item.data.owners) {
           if (!ownershipMap.has(owner.id)) {
             ownershipMap.set(owner.id, []);

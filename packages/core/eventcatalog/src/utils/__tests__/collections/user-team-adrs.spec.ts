@@ -92,6 +92,20 @@ const teamOwnedProposal = {
   },
 };
 
+const currentTeamService = {
+  id: 'services/Orders/index.mdx',
+  collection: 'services',
+  filePath: 'services/Orders/index.mdx',
+  data: { id: 'Orders', version: '2.0.0', owners: [{ id: 'platform' }] },
+};
+
+const archivedTeamService = {
+  id: 'services/Orders/versioned/1.0.0/index.mdx',
+  collection: 'services',
+  filePath: 'services/Orders/versioned/1.0.0/index.mdx',
+  data: { id: 'Orders', version: '1.0.0', owners: [{ id: 'platform' }] },
+};
+
 vi.mock('astro:content', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('astro:content')>()),
@@ -107,6 +121,8 @@ vi.mock('astro:content', async (importOriginal) => {
           return Promise.resolve([userOwnedSystem, teamOwnedSystem]);
         case 'proposals':
           return Promise.resolve([userOwnedProposal, teamOwnedProposal]);
+        case 'services':
+          return Promise.resolve([currentTeamService, archivedTeamService]);
         default:
           return Promise.resolve([]);
       }
@@ -150,6 +166,24 @@ describe('user and team system ownership', () => {
     const teams = await getTeams();
 
     expect((teams[0].data as any).ownedSystems.map((system: any) => system.data.id)).toEqual(['PaymentsPlatform']);
+  });
+});
+
+describe('user and team ownership across versions', () => {
+  it('lists only the current version of the services a team owns', async () => {
+    const { getTeams } = await import('../../collections/teams');
+
+    const teams = await getTeams();
+
+    expect((teams[0].data as any).ownedServices.map((service: any) => service.data.version)).toEqual(['2.0.0']);
+  });
+
+  it('lists only the current version of the services a user owns through their teams', async () => {
+    const { getUsers } = await import('../../collections/users');
+
+    const users = await getUsers();
+
+    expect((users[0].data as any).ownedServices.map((service: any) => service.data.version)).toEqual(['2.0.0']);
   });
 });
 
