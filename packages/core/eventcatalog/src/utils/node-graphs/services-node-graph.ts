@@ -178,7 +178,7 @@ export const getNodesAndEdges = async ({
     edges = [] as any;
 
   // Fetch all collections in parallel
-  const [services, agents, events, commands, queries, channels, containers] = await Promise.all([
+  const [allServices, agents, events, commands, queries, channels, containers] = await Promise.all([
     getCollection('services'),
     getCollection('agents'),
     getCollection('events'),
@@ -189,7 +189,8 @@ export const getNodesAndEdges = async ({
     getCollection('containers'),
   ]);
 
-  const resources = collection === 'agents' ? agents : services;
+  const services = allServices.filter((s) => !s.filePath?.includes('versioned'));
+  const resources = collection === 'agents' ? agents : allServices;
   const service = resources.find((service) => service.data.id === id && service.data.version === version);
 
   // Nothing found...
