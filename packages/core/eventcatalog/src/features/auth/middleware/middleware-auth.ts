@@ -97,6 +97,9 @@ export function isMcpRoute(pathname: string) {
   return pathname === '/docs/mcp' || pathname.startsWith('/docs/mcp/');
 }
 
+// MCP clients expect the JSON 403 and its WWW-Authenticate header, not a redirect to an HTML page
+export const shouldRedirectForbiddenResponse = (pathname: string) => !isMcpRoute(pathname);
+
 // The Studio API answers in JSON, rather than sending callers to the sign-in page
 const isStudioApiRoute = (pathname: string) => pathname === '/api/studio' || pathname.startsWith('/api/studio/');
 const signInRequired = () =>

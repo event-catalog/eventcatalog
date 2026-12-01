@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'astro';
-import { authMiddleware } from './middleware-auth.ts';
+import { authMiddleware, shouldRedirectForbiddenResponse } from './middleware-auth.ts';
 import { sequence } from 'astro:middleware';
 import { importCatalogModule } from '@utils/catalog-modules';
 import { isSSR } from '@utils/feature';
@@ -27,7 +27,7 @@ try {
 const errorHandlingMiddleware: MiddlewareHandler = async (context, next) => {
   const response = await next();
 
-  if (response.status === 403) {
+  if (response.status === 403 && shouldRedirectForbiddenResponse(context.url.pathname)) {
     const params = new URLSearchParams({
       path: context.url.pathname,
       returnTo: context.url.pathname + context.url.search,
