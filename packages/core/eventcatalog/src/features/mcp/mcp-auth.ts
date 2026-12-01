@@ -126,7 +126,7 @@ export async function validateMcpRequest(
 
   try {
     const claims = await verifyAccessToken(token, request, authConfig);
-    const missingScopes = getMissingScopes(claims, requiredScopes);
+    const missingScopes = getMissingScopes(claims, requiredScopes, getApplicationIdUris(request, authConfig));
 
     if (missingScopes.length > 0) {
       return {
@@ -210,6 +210,14 @@ async function getJwksVerificationKey(token: string, jwksUri: string) {
   return createPublicKey({ key: jwk, format: 'jwk' });
 }
 
+// The identifiers Microsoft Entra ID may prefix this API's scopes with: the resource, each audience, and
+// `api://<client-id>` (Entra's default application ID URI, whose v2 tokens carry the client ID as `aud`)
+function getApplicationIdUris(request: Request, authConfig: McpAuthConfig) {
+  const resource = getMcpResourceUrl(request, authConfig);
+  const audiences = [getJwtAudience(authConfig.audience, resource)].flat();
+  return [resource, ...audiences, ...audiences.filter((audience) => !audience.includes('://')).map((id) => `api://${id}`)];
+}
+
 // An empty audience falls back to the resource, so the token's `aud` is always checked
 function getJwtAudience(audience: string | string[] | undefined, resource: string): string | [string, ...string[]] {
   const audiences = (Array.isArray(audience) ? audience : [audience]).filter((value): value is string => Boolean(value));
@@ -239,7 +247,7 @@ async function getJwksKeys(jwksUri: string): Promise<JwksKey[]> {
   return keys;
 }
 
-function getMissingScopes(claims: TokenClaims, requiredScopes: string[]) {
+function getMissingScopes(claims: TokenClaims, requiredScopes: string[], applicationIdUris: string[]) {
   if (requiredScopes.length === 0) return [];
 
   const scopes = new Set<string>();
@@ -254,9 +262,13 @@ function getMissingScopes(claims: TokenClaims, requiredScopes: string[]) {
   addScopes(claims.scp);
 
   // Microsoft Entra ID is asked for `<application ID URI>/catalog:read` but puts only `catalog:read` in the
-  // token. The audience is already verified, so the scopes in the token belong to this API.
+  // token. The short name only counts when the prefix is this API's own application ID URI.
   const hasScope = (scope: string) =>
-    scopes.has(scope) || (scope.includes('://') && scopes.has(scope.slice(scope.lastIndexOf('/') + 1)));
+    scopes.has(scope) ||
+    applicationIdUris.some((uri) => {
+      const prefix = `${uri.replace(/\/+$/, '')}/`;
+      return scope.startsWith(prefix) && scopes.has(scope.slice(prefix.length));
+    });
 
   return requiredScopes.filter((scope) => !hasScope(scope));
 }

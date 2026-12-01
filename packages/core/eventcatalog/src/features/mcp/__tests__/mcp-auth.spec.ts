@@ -123,14 +123,29 @@ describe('MCP Bearer token validation', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('accepts the short scope name when the scope is defined on an api:// application ID URI', async () => {
-      const token = createToken({}, { scope: undefined, scp: 'catalog:read' });
+    it('accepts the short scope name when the scope is defined on the default api://<client-id> application ID URI', async () => {
+      const clientId = '11111111-2222-3333-4444-555555555555';
+      const token = createToken({ audience: clientId }, { scope: undefined, scp: 'catalog:read' });
       const result = await validateMcpRequest(createRequest(token), {
         ...authConfig,
-        requiredScopes: ['api://11111111-2222-3333-4444-555555555555/catalog:read'],
+        audience: clientId,
+        requiredScopes: [`api://${clientId}/catalog:read`],
       });
 
       expect(result.ok).toBe(true);
+    });
+
+    it('does not accept a short scope name for a URI scope that belongs to another application ID URI', async () => {
+      const token = createToken({}, { scope: 'read' });
+      const result = await validateMcpRequest(createRequest(token), {
+        ...authConfig,
+        requiredScopes: ['https://catalog.example.com/admin/read'],
+      });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+
+      expect(result.status).toBe(403);
     });
 
     it('accepts a token whose scp claim is an array', async () => {
