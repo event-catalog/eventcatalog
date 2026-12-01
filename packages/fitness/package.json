@@ -45,7 +45,7 @@
     "prettier": "^3.3.3",
     "tsup": "^8.1.0",
     "typescript": "^5.5.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   },
   "files": [
     "dist"
