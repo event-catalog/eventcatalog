@@ -1,5 +1,16 @@
 # @eventcatalog/linter
 
+## 1.5.0
+
+### Minor Changes
+
+- 908bd74: Add proposals, a new resource for documenting a change to your architecture before you build it. Put a proposal in any `proposals/` folder (at the root, or inside a domain or system) and give it a `status` (`draft`, `in-review`, `accepted` or `rejected`). Link it to the resources it `impacts`, the ADRs that came from its review (`decisions`), its `diagrams`, and the proposals it `supersedes`; each shows in the proposal's sidebar, and a superseded proposal shows a banner linking to its replacement. Domains and systems can list their `proposals`, which adds a Proposals page to their Quick Reference. Proposals are in Browse (grouped by status), Discover (with a status filter), search, team and user Owned Resources pages, llms.txt, and the MCP server and AI chat, including domain and system scoped MCP servers. The linter validates proposals and their references, and the SDK no longer reads proposals nested in a domain or system as domains or systems.
+
+### Patch Changes
+
+- Updated dependencies [908bd74]
+  - @eventcatalog/sdk@2.33.1
+
 ## 1.4.0
 
 ### Minor Changes
@@ -83,7 +94,7 @@
 
 ### Patch Changes
 
-- eb79ef0: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as ``Expected type `"date"`, received `"object"` `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
+- eb79ef0: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as `` Expected type `"date"`, received `"object"`  `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
 - eb79ef0: Fix several `npm audit` findings in new catalogs: upgrade `astro-seo` to 1.x (it no longer installs `@astrojs/check`) and `hono` to a version with the `hono/jsx` XSS fix, remove `shelljs` from core, and replace `fast-glob` with `glob` in the linter.
 - eb79ef0: `@eventcatalog/core` 5.0.0 (including its pre-releases) and later is licensed under the Business Source License 1.1 (`BUSL-1.1`), replacing the MIT License and the separate EventCatalog Commercial License for the enterprise and federation code. Releases up to and including 4.x remain available under the MIT License, and their notice is kept in `NOTICE`.
 
@@ -109,7 +120,7 @@
 
 ### Patch Changes
 
-- d34ae95: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as ``Expected type `"date"`, received `"object"` `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
+- d34ae95: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as `` Expected type `"date"`, received `"object"`  `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
 
 ## 1.2.0-beta.3
 
