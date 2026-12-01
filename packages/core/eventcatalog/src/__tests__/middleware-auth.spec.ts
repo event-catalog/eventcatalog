@@ -5,6 +5,7 @@ import {
   isMcpRoute,
   matchesPattern,
   normalizeUserData,
+  shouldRedirectForbiddenResponse,
 } from '../features/auth/middleware/middleware-auth';
 
 // Note:
@@ -169,6 +170,17 @@ describe('middleware-auth', () => {
       expect(isMcpRoute('/docs/mcp-anything')).toBe(false);
       expect(isMcpRoute('/docs/mcpany')).toBe(false);
       expect(isMcpRoute('/docs/mcp.v1')).toBe(false);
+    });
+  });
+
+  describe('shouldRedirectForbiddenResponse', () => {
+    it('sends a forbidden page request to the unauthorized page', () => {
+      expect(shouldRedirectForbiddenResponse('/docs/events/OrderCreated/1.0.0')).toBe(true);
+    });
+
+    it('leaves a forbidden MCP response as it is, so MCP clients get the JSON error and WWW-Authenticate header', () => {
+      expect(shouldRedirectForbiddenResponse('/docs/mcp')).toBe(false);
+      expect(shouldRedirectForbiddenResponse('/docs/mcp/')).toBe(false);
     });
   });
 

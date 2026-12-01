@@ -9,7 +9,8 @@ export type McpAuthConfig = ConfiguredMcpAuth;
 
 type TokenClaims = JwtPayload & {
   scope?: string;
-  scp?: string[];
+  // Okta sends `scp` as an array, Microsoft Entra ID as a space-separated string
+  scp?: string | string[];
 };
 
 type JwksKey = JsonWebKey & {
@@ -160,7 +161,7 @@ async function verifyAccessToken(token: string, request: Request, authConfig: Mc
   }
 
   const key = await getVerificationKey(token, authConfig);
-  const audience = getJwtAudience(authConfig.audience ?? getMcpResourceUrl(request, authConfig));
+  const audience = getJwtAudience(authConfig.audience, getMcpResourceUrl(request, authConfig));
 
   const payload = jwt.verify(token, key, {
     audience,
@@ -209,13 +210,11 @@ async function getJwksVerificationKey(token: string, jwksUri: string) {
   return createPublicKey({ key: jwk, format: 'jwk' });
 }
 
-function getJwtAudience(audience: string | string[]) {
-  if (Array.isArray(audience)) {
-    if (audience.length === 0) return undefined;
-    return audience as [string, ...string[]];
-  }
-
-  return audience;
+// An empty audience falls back to the resource, so the token's `aud` is always checked
+function getJwtAudience(audience: string | string[] | undefined, resource: string): string | [string, ...string[]] {
+  const audiences = (Array.isArray(audience) ? audience : [audience]).filter((value): value is string => Boolean(value));
+  if (audiences.length === 0) return resource;
+  return audiences.length === 1 ? audiences[0] : (audiences as [string, ...string[]]);
 }
 
 async function getJwksKeys(jwksUri: string): Promise<JwksKey[]> {
@@ -244,18 +243,20 @@ function getMissingScopes(claims: TokenClaims, requiredScopes: string[]) {
   if (requiredScopes.length === 0) return [];
 
   const scopes = new Set<string>();
-
-  if (typeof claims.scope === 'string') {
-    for (const scope of claims.scope.split(/\s+/)) {
+  const addScopes = (value: string | string[] | undefined) => {
+    const values = typeof value === 'string' ? value.split(/\s+/) : Array.isArray(value) ? value : [];
+    for (const scope of values) {
       if (scope) scopes.add(scope);
     }
-  }
+  };
 
-  if (Array.isArray(claims.scp)) {
-    for (const scope of claims.scp) {
-      scopes.add(scope);
-    }
-  }
+  addScopes(claims.scope);
+  addScopes(claims.scp);
 
-  return requiredScopes.filter((scope) => !scopes.has(scope));
+  // Microsoft Entra ID is asked for `<application ID URI>/catalog:read` but puts only `catalog:read` in the
+  // token. The audience is already verified, so the scopes in the token belong to this API.
+  const hasScope = (scope: string) =>
+    scopes.has(scope) || (scope.includes('://') && scopes.has(scope.slice(scope.lastIndexOf('/') + 1)));
+
+  return requiredScopes.filter((scope) => !hasScope(scope));
 }

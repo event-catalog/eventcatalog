@@ -109,4 +109,74 @@ describe('MCP Bearer token validation', () => {
     expect(result.status).toBe(403);
     expect(result.error).toBe('insufficient_scope');
   });
+
+  describe('with Microsoft Entra ID tokens', () => {
+    const entraConfig: McpAuthConfig = {
+      ...authConfig,
+      requiredScopes: ['https://catalog.example.com/docs/mcp/catalog:read'],
+    };
+
+    it('accepts a token whose scp claim is a space-separated string holding the short scope name', async () => {
+      const token = createToken({}, { scope: undefined, scp: 'profile:read catalog:read' });
+      const result = await validateMcpRequest(createRequest(token), entraConfig);
+
+      expect(result.ok).toBe(true);
+    });
+
+    it('accepts the short scope name when the scope is defined on an api:// application ID URI', async () => {
+      const token = createToken({}, { scope: undefined, scp: 'catalog:read' });
+      const result = await validateMcpRequest(createRequest(token), {
+        ...authConfig,
+        requiredScopes: ['api://11111111-2222-3333-4444-555555555555/catalog:read'],
+      });
+
+      expect(result.ok).toBe(true);
+    });
+
+    it('accepts a token whose scp claim is an array', async () => {
+      const token = createToken({}, { scope: undefined, scp: ['catalog:read'] });
+      const result = await validateMcpRequest(createRequest(token), authConfig);
+
+      expect(result.ok).toBe(true);
+    });
+
+    it('returns 403 when the scp string does not hold the required scope', async () => {
+      const token = createToken({}, { scope: undefined, scp: 'profile:read' });
+      const result = await validateMcpRequest(createRequest(token), entraConfig);
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+
+      expect(result.status).toBe(403);
+      expect(result.description).toBe('Missing required scope: https://catalog.example.com/docs/mcp/catalog:read');
+    });
+
+    it('does not accept a short scope name for a required scope that ends in a slash', async () => {
+      const token = createToken({}, { scope: undefined, scp: 'catalog:read' });
+      const result = await validateMcpRequest(createRequest(token), {
+        ...authConfig,
+        requiredScopes: ['https://catalog.example.com/docs/mcp/'],
+      });
+
+      expect(result.ok).toBe(false);
+    });
+
+    it('checks the token audience against the resource when the configured audience is empty, so a token for another API is rejected', async () => {
+      const token = createToken({ audience: 'api://another-api' }, { scope: undefined, scp: 'catalog:read' });
+      const result = await validateMcpRequest(createRequest(token), { ...entraConfig, audience: [] });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+
+      expect(result.status).toBe(401);
+      expect(result.error).toBe('invalid_token');
+    });
+
+    it('does not shorten a required scope that is not a URI', async () => {
+      const token = createToken({}, { scope: undefined, scp: 'read' });
+      const result = await validateMcpRequest(createRequest(token), { ...authConfig, requiredScopes: ['catalog/read'] });
+
+      expect(result.ok).toBe(false);
+    });
+  });
 });
