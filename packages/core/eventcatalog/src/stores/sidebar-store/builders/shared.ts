@@ -2,6 +2,7 @@ import type { ResourceGroup } from '@eventcatalog/sdk';
 import type { CollectionEntry } from 'astro:content';
 import { getLatestVersionInCollectionById } from '@utils/collections/util';
 import { getAdrNodeKey, getAdrsForResource, type Adr, type AdrResource } from '@utils/collections/adrs';
+import { resolveProposalPointers, type Proposal, type ProposalPointer } from '@utils/collections/proposals';
 import { buildUrl } from '@utils/url-builder';
 import {
   getGroupedResourceDocsByType,
@@ -76,6 +77,7 @@ export type ResourceGroupContext = {
   diagrams: CollectionEntry<'diagrams'>[];
   schemas?: CollectionEntry<'schemas'>[];
   adrs: Adr[];
+  proposals?: Proposal[];
   users?: CollectionEntry<'users'>[];
   teams?: CollectionEntry<'teams'>[];
   resourceDocs: ResourceDocEntry[];
@@ -95,6 +97,16 @@ export const buildResourcesLink = (
     ? { title: 'Resources', href: buildUrl(`/docs/${collection}/${id}/${version}/resources`) }
     : false;
 
+/** The Quick Reference link to a domain's or system's Proposals page, when it lists proposals that are in the catalog. */
+export const buildProposalsLink = (
+  context: Pick<ResourceGroupContext, 'proposals'>,
+  collection: 'domains' | 'systems',
+  resource: { data: { id: string; version: string; proposals?: ProposalPointer[] } }
+) =>
+  resolveProposalPointers(resource.data.proposals, context.proposals ?? []).length > 0
+    ? { title: 'Proposals', href: buildUrl(`/docs/${collection}/${resource.data.id}/${resource.data.version}/proposals`) }
+    : false;
+
 export const buildQuickReferenceSection = (items: { title: string; href: string }[]): NavNode => ({
   type: 'group',
   title: 'Quick Reference',
@@ -106,19 +118,24 @@ export const buildQuickReferenceSection = (items: { title: string; href: string 
   })),
 });
 
-export const buildOwnersSection = (owners: any[]): NavNode | null => {
-  if (owners.length === 0) return null;
+/** A section linking to users and teams, e.g. a resource's owners or a decision record's decision makers. */
+export const buildPeopleSection = (title: string, icon: string, people: any[]): NavNode | null => {
+  if (people.length === 0) return null;
   return {
     type: 'group',
-    title: 'Owners',
-    icon: 'Users',
-    pages: owners.map((owner) => ({
+    title,
+    icon,
+    pages: people.map((person) => ({
       type: 'item',
-      title: owner?.data.name ?? '',
-      href: buildUrl(`/docs/${owner?.collection}/${owner?.data.id}`),
+      title: person?.data.name ?? '',
+      href: buildUrl(`/docs/${person?.collection}/${person?.data.id}`),
     })),
-    visible: true,
   };
+};
+
+export const buildOwnersSection = (owners: any[]): NavNode | null => {
+  const section = buildPeopleSection('Owners', 'Users', owners);
+  return section && { ...section, visible: true };
 };
 
 /** Email, Slack and Microsoft Teams links for a team or user, when they have any. */

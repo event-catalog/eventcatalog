@@ -15,6 +15,7 @@ const RESOURCE_DIRECTORY_NAMES: Partial<Record<ResourceType, string>> = {
   dataStore: 'containers',
   container: 'containers',
   adr: 'adrs',
+  proposal: 'proposals',
 };
 
 const withFederatedContent = (patterns: string[]) => [...patterns, ...patterns.map((pattern) => `federated/*/${pattern}`)];
@@ -41,6 +42,7 @@ const RESOURCE_PATTERNS: Partial<Record<ResourceType, string[]>> = {
     '!**/systems/**/diagrams/**',
     '!**/systems/**/data-products/**',
     '!**/systems/**/adrs/**',
+    '!**/systems/**/proposals/**',
     '!**/systems/**/docs/**',
   ],
   service: [
@@ -57,6 +59,7 @@ const RESOURCE_PATTERNS: Partial<Record<ResourceType, string[]>> = {
   ],
   agent: ['**/agents/*/index.{md,mdx}', '**/agents/*/versioned/*/index.{md,mdx}'],
   adr: ['**/adrs/*/index.{md,mdx}', '**/adrs/*/versioned/*/index.{md,mdx}'],
+  proposal: ['**/proposals/*/index.{md,mdx}', '**/proposals/*/versioned/*/index.{md,mdx}'],
   event: ['**/events/*/index.{md,mdx}', '**/events/*/versioned/*/index.{md,mdx}'],
   command: ['**/commands/*/index.{md,mdx}', '**/commands/*/versioned/*/index.{md,mdx}'],
   query: ['**/queries/*/index.{md,mdx}', '**/queries/*/versioned/*/index.{md,mdx}'],

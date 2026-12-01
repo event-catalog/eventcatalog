@@ -19,6 +19,7 @@ export const systemSchema = z
     scope: z.enum(['internal', 'external']).optional().default('internal'),
     services: z.array(pointerSchema).optional(),
     flows: z.array(pointerSchema).optional(),
+    proposals: z.array(pointerSchema).optional(),
     entities: z.array(pointerSchema).optional(),
     containers: z.array(pointerSchema).optional(),
     relationships: z.array(systemRelationshipPointerSchema).optional(),

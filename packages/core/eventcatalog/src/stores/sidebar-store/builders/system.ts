@@ -10,6 +10,7 @@ import {
   buildDiagramNavItems,
   buildResourceDocsSection,
   buildArchitectureDecisionsSection,
+  buildProposalsLink,
   buildResourcesLink,
 } from './shared';
 import { isChangelogEnabled, isVisualiserEnabled } from '@utils/feature';
@@ -135,6 +136,7 @@ export const buildSystemSections = (
           href: buildUrl(`/docs/systems/${system.data.id}/${system.data.version}`),
         },
         buildResourcesLink(context, 'systems', system.data.id, system.data.version),
+        buildProposalsLink(context, 'systems', system),
         isChangelogEnabled() &&
           shouldRenderSideBarSection(system, 'changelog') && {
             title: 'Changelog',

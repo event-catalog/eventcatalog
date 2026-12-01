@@ -1,0 +1,31 @@
+---
+id: hourly-search-reindex
+name: Re-index search every hour
+summary: Run the full search re-index every hour instead of every night, so price and stock changes show in search sooner.
+version: 1.0.0
+status: accepted
+date: 2026-03-10
+authors:
+  - dboyne
+owners:
+  - search-platform
+impacts:
+  - type: system
+    id: search-system
+  - type: service
+    id: search-indexer
+  - type: container
+    id: search-index
+---
+
+## Problem
+
+Search is rebuilt every night from the [[container|product-database]]. A price or stock change can take up to 24 hours to show in search results.
+
+## Proposal
+
+Run the full re-index every hour. It takes about 12 minutes on today's catalog, so it fits in the hour with room to spare.
+
+## What happened
+
+This was accepted and ran for a few months. As the catalog grew, the re-index took longer and put more load on the [[container|product-database]]. It was replaced by indexing changes as they happen.

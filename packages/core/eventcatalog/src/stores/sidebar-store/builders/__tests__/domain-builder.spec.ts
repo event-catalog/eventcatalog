@@ -69,6 +69,29 @@ describe('buildDomainNode', () => {
   it('does not link to the Resources page when the domain has none', () => {
     expect(getQuickReferenceLinks(createDomain())).not.toContainEqual(expect.objectContaining({ title: 'Resources' }));
   });
+
+  it('links to the Proposals page when the domain lists a proposal that is in the catalog', () => {
+    const domain = createDomain({ proposals: [{ id: 'split-orders', version: 'latest' }] });
+    const context = { ...emptyContext, proposals: [{ collection: 'proposals', data: { id: 'split-orders', version: '0.1.0' } }] };
+
+    expect(getQuickReferenceLinks(domain, context)).toContainEqual({
+      type: 'item',
+      title: 'Proposals',
+      href: '/docs/domains/Ordering/1.0.0/proposals',
+    });
+  });
+
+  it('does not link to the Proposals page when none of the proposals the domain lists are in the catalog', () => {
+    const domain = createDomain({ proposals: [{ id: 'missing-proposal', version: 'latest' }] });
+
+    expect(getQuickReferenceLinks(domain, { ...emptyContext, proposals: [] })).not.toContainEqual(
+      expect.objectContaining({ title: 'Proposals' })
+    );
+  });
+
+  it('does not link to the Proposals page when the domain lists no proposals', () => {
+    expect(getQuickReferenceLinks(createDomain())).not.toContainEqual(expect.objectContaining({ title: 'Proposals' }));
+  });
 });
 
 describe('buildDomainNode with a custom sidebar', () => {

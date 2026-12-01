@@ -17,6 +17,7 @@ export const KNOWN_EVENTCATALOG_COLLECTIONS = new Set([
   'services',
   'agents',
   'adrs',
+  'proposals',
   'channels',
   'users',
   'teams',

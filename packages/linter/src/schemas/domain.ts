@@ -11,6 +11,7 @@ export const domainSchema = z
     'data-products': z.array(pointerSchema).optional(),
     dataProducts: z.array(pointerSchema).optional(),
     flows: z.array(pointerSchema).optional(),
+    proposals: z.array(pointerSchema).optional(),
     sends: z.array(sendsPointerSchema).optional(),
     receives: z.array(receivesPointerSchema).optional(),
     detailsPanel: z

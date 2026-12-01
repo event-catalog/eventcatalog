@@ -623,6 +623,27 @@ export const mockCustomPages = [
 ];
 
 // ============================================
+// Mock proposals
+// ============================================
+export const mockProposals = [
+  {
+    id: 'split-orders-0.1.0',
+    slug: 'proposals/split-orders',
+    collection: 'proposals',
+    body: 'Split an order into shipments',
+    data: {
+      id: 'split-orders',
+      name: 'Split orders across warehouses',
+      version: '0.1.0',
+      summary: 'Fulfil one order from more than one warehouse',
+      owners: ['order-team'],
+      status: 'in-review',
+      impacts: [{ type: 'service', id: 'OrderService' }],
+    },
+  },
+];
+
+// ============================================
 // Helper to get all mocks by collection
 // ============================================
 export const mockCollections: Record<string, any[]> = {
@@ -637,6 +658,7 @@ export const mockCollections: Record<string, any[]> = {
   channels: mockChannels,
   entities: mockEntities,
   adrs: mockAdrs,
+  proposals: mockProposals,
   containers: mockContainers,
   diagrams: mockDiagrams,
   schemas: mockSchemas,

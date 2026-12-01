@@ -1,0 +1,37 @@
+---
+id: split-order-fulfilment
+name: Split order fulfilment
+summary: How an order that no single warehouse can fulfil is split into shipments, one per warehouse.
+owners:
+  - ordering-platform
+version: 0.1.0
+---
+
+The Order Service plans the fewest shipments that cover every line, then starts fulfilment once per shipment.
+
+```mermaid
+sequenceDiagram
+    participant OS as Order Service
+    participant IS as Inventory Service
+    participant B as Broker
+    participant WA as Warehouse Service (London)
+    participant WB as Warehouse Service (Leeds)
+
+    OS->>IS: GetStockLevel (per warehouse)
+    IS-->>OS: London: 2 of 3 lines, Leeds: 1 of 3 lines
+    OS->>OS: Plan shipments (fewest that cover every line)
+    OS->>B: OrderSplit (2 shipments)
+    OS->>B: OrderFulfilmentStarted (shipment 1, London)
+    OS->>B: OrderFulfilmentStarted (shipment 2, Leeds)
+    B->>WA: OrderFulfilmentStarted (shipment 1)
+    B->>WB: OrderFulfilmentStarted (shipment 2)
+    WA->>WA: Pick and pack shipment 1
+    WB->>WB: Pick and pack shipment 2
+```
+
+## New and changed messages
+
+| Message | Change |
+| --- | --- |
+| `OrderSplit` | **New.** Lists the shipments an order was split into, and which lines each one carries. |
+| `OrderFulfilmentStarted` | **Changed.** Published once per shipment, with a new `shipmentId` field. |

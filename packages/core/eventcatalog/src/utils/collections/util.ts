@@ -224,6 +224,7 @@ export const findMatchingNodes = (
 
 export const resourceToCollectionMap = {
   adr: 'adrs',
+  proposal: 'proposals',
   agent: 'agents',
   service: 'services',
   event: 'events',
@@ -243,6 +244,7 @@ export const resourceToCollectionMap = {
 
 export const collectionToResourceMap = {
   adrs: 'adr',
+  proposals: 'proposal',
   agents: 'agent',
   services: 'service',
   events: 'event',

@@ -2,6 +2,7 @@ import type { CollectionTypes } from '@types';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { getAdrs } from './adrs';
+import { getProposals } from './proposals';
 
 export type User = CollectionEntry<'users'>;
 
@@ -18,19 +19,31 @@ export const getUsers = async (): Promise<User[]> => {
   }
 
   // 1. Fetch all collections in parallel
-  const [allUsers, allAgents, allDomains, allSystems, allServices, allEvents, allCommands, allQueries, allTeams, allAdrs] =
-    await Promise.all([
-      getCollection('users'),
-      getCollection('agents'),
-      getCollection('domains'),
-      getCollection('systems'),
-      getCollection('services'),
-      getCollection('events'),
-      getCollection('commands'),
-      getCollection('queries'),
-      getCollection('teams'),
-      getAdrs({ getAllVersions: false }),
-    ]);
+  const [
+    allUsers,
+    allAgents,
+    allDomains,
+    allSystems,
+    allServices,
+    allEvents,
+    allCommands,
+    allQueries,
+    allTeams,
+    allAdrs,
+    allProposals,
+  ] = await Promise.all([
+    getCollection('users'),
+    getCollection('agents'),
+    getCollection('domains'),
+    getCollection('systems'),
+    getCollection('services'),
+    getCollection('events'),
+    getCollection('commands'),
+    getCollection('queries'),
+    getCollection('teams'),
+    getAdrs({ getAllVersions: false }),
+    getProposals({ getAllVersions: false }),
+  ]);
 
   // 2. Process users (Optimization: Iterate once over relationships if possible,
   // but since we need to check ownership for EACH user against ALL items,
@@ -62,6 +75,7 @@ export const getUsers = async (): Promise<User[]> => {
   addToIndex(allCommands);
   addToIndex(allQueries);
   addToIndex(allAdrs);
+  addToIndex(allProposals);
 
   // Team Membership Index: Map<UserID, Team[]>
   const teamMembershipMap = new Map<string, typeof allTeams>();
@@ -97,6 +111,7 @@ export const getUsers = async (): Promise<User[]> => {
     const ownedCommands = allOwnedItems.filter((i) => i.collection === 'commands') as CollectionEntry<'commands'>[];
     const ownedQueries = allOwnedItems.filter((i) => i.collection === 'queries') as CollectionEntry<'queries'>[];
     const ownedAdrs = allOwnedItems.filter((i) => i.collection === 'adrs') as CollectionEntry<'adrs'>[];
+    const ownedProposals = allOwnedItems.filter((i) => i.collection === 'proposals') as CollectionEntry<'proposals'>[];
 
     return {
       ...user,
@@ -110,6 +125,7 @@ export const getUsers = async (): Promise<User[]> => {
         ownedCommands,
         ownedQueries,
         ownedAdrs,
+        ownedProposals,
         associatedTeams,
       },
     };

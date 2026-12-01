@@ -1,0 +1,50 @@
+---
+id: split-orders-across-warehouses
+name: Split orders across warehouses
+summary: Let one order be fulfilled from more than one warehouse, so we stop cancelling orders when no single warehouse has every item in stock.
+version: 0.1.0
+status: in-review
+date: 2026-11-18
+authors:
+  - dboyne
+owners:
+  - ordering-platform
+impacts:
+  - type: domain
+    id: ordering
+  - type: service
+    id: order-service
+  - type: service
+    id: warehouse-service
+  - type: event
+    id: order-fulfilment-started
+  - type: entity
+    id: order-line
+  - type: container
+    id: order-database
+diagrams:
+  - id: split-orders-current-vs-proposed
+  - id: split-order-fulfilment
+badges:
+  - content: Fulfilment
+    backgroundColor: blue
+    textColor: blue
+---
+
+## Problem
+
+Today an order is fulfilled from a single warehouse. When no warehouse has every item in stock, the [[service|order-service]] puts the order on hold and, after 48 hours, cancels it. About 4% of orders end this way, even though the items are in stock across our warehouses.
+
+## Proposal
+
+Split an order into **shipments**, each fulfilled by one warehouse:
+
+- The [[service|order-service]] asks the inventory system for stock per warehouse and plans the fewest shipments that cover every line.
+- A new `OrderSplit` event says how the order was split. The [[event|order-fulfilment-started]] event is published once per shipment, with a `shipmentId`.
+- The [[service|warehouse-service]] picks and packs a shipment, not a whole order.
+
+## Open questions
+
+- Do we charge delivery once per order or once per shipment?
+- How do customers see a split order in their order history?
+- What do consumers of `OrderFulfilmentStarted` need to change when it arrives more than once per order?

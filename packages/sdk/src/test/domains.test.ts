@@ -172,6 +172,20 @@ describe('Domain SDK', () => {
       ]);
     });
 
+    it('when proposals are nested in a domain folder it only returns the domains', async () => {
+      await writeDomain({ id: 'Ordering', name: 'Ordering', version: '1.0.0', markdown: '# Ordering' });
+      const proposalFolder = path.join(CATALOG_PATH, 'domains', 'Ordering', 'proposals', 'split-orders');
+      fs.mkdirSync(proposalFolder, { recursive: true });
+      fs.writeFileSync(
+        path.join(proposalFolder, 'index.mdx'),
+        '---\nid: split-orders\nname: Split orders\nversion: 0.1.0\nstatus: in-review\n---\n'
+      );
+
+      const domains = await getDomains();
+
+      expect(domains.map((domain) => domain.id)).toEqual(['Ordering']);
+    });
+
     it('when services are nested into the domains folder it only returns the domains', async () => {
       // versioned domain
       await writeDomain({

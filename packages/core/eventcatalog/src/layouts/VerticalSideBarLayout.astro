@@ -50,6 +50,7 @@ import { getServices } from '@utils/collections/services';
 import { getAgents } from '@utils/collections/agents';
 import { getFlows } from '@utils/collections/flows';
 import { getAdrs } from '@utils/collections/adrs';
+import { getProposals } from '@utils/collections/proposals';
 import { getContainers } from '@utils/collections/containers';
 import { getDataProducts } from '@utils/collections/data-products';
 import { isCollectionVisibleInCatalog } from '@eventcatalog';
@@ -68,25 +69,28 @@ let queries: any[] = [];
 let services: any[] = [];
 let agents: any[] = [];
 let adrs: any[] = [];
+let proposals: any[] = [];
 let domains: any[] = [];
 let systems: any[] = [];
 let flows: any[] = [];
 let containers: any[] = [];
 let dataProducts: any[] = [];
 
-[events, commands, queries, services, agents, adrs, domains, systems, flows, containers, dataProducts] = await Promise.all([
-  getEvents({ getAllVersions: false, hydrateServices: false }),
-  getCommands({ getAllVersions: false, hydrateServices: false }),
-  getQueries({ getAllVersions: false, hydrateServices: false }),
-  getServices({ getAllVersions: false }),
-  getAgents({ getAllVersions: false }),
-  getAdrs({ getAllVersions: false }),
-  getDomains({ getAllVersions: false }),
-  getSystems({ getAllVersions: false }),
-  getFlows({ getAllVersions: false }),
-  getContainers({ getAllVersions: false }),
-  getDataProducts({ getAllVersions: false }),
-]);
+[events, commands, queries, services, agents, adrs, proposals, domains, systems, flows, containers, dataProducts] =
+  await Promise.all([
+    getEvents({ getAllVersions: false, hydrateServices: false }),
+    getCommands({ getAllVersions: false, hydrateServices: false }),
+    getQueries({ getAllVersions: false, hydrateServices: false }),
+    getServices({ getAllVersions: false }),
+    getAgents({ getAllVersions: false }),
+    getAdrs({ getAllVersions: false }),
+    getProposals({ getAllVersions: false }),
+    getDomains({ getAllVersions: false }),
+    getSystems({ getAllVersions: false }),
+    getFlows({ getAllVersions: false }),
+    getContainers({ getAllVersions: false }),
+    getDataProducts({ getAllVersions: false }),
+  ]);
 
 // Try and load any custom styles if they exist
 try {
@@ -144,6 +148,7 @@ const discoverTargets = [
   },
   { id: '/discover/agents', href: buildUrl('/discover/agents'), count: agents.length },
   { id: '/discover/adrs', href: buildUrl('/discover/adrs'), count: adrs.length },
+  { id: '/discover/proposals', href: buildUrl('/discover/proposals'), count: proposals.length },
   {
     id: '/discover/data-products',
     href: buildUrl('/discover/data-products'),

@@ -48,6 +48,7 @@ const PAGE_ICONS: Record<string, string> = {
   Overview: 'FileText',
   Resources: 'Layers',
   'Owned Resources': 'Layers',
+  Proposals: 'Lightbulb',
   'Ubiquitous Language': 'BookA',
 };
 
@@ -66,6 +67,7 @@ const TYPE_ICONS: Record<string, string> = {
   flow: 'Waypoints',
   'data-product': 'Package',
   adr: 'ClipboardList',
+  proposal: 'Lightbulb',
   team: 'Users',
   user: 'User',
 };

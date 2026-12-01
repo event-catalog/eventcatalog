@@ -160,6 +160,20 @@ describe('Systems SDK', () => {
       ]);
     });
 
+    it('returns only the systems when proposals are nested in a system folder', async () => {
+      await writeSystem({ id: 'search-system', name: 'Search System', version: '1.0.0', markdown: '# Search System' });
+      const proposalFolder = path.join(CATALOG_PATH, 'systems', 'search-system', 'proposals', 'real-time-indexing');
+      fs.mkdirSync(proposalFolder, { recursive: true });
+      fs.writeFileSync(
+        path.join(proposalFolder, 'index.mdx'),
+        '---\nid: real-time-indexing\nname: Split orders\nversion: 0.1.0\nstatus: in-review\n---\n'
+      );
+
+      const systems = await getSystems();
+
+      expect(systems.map((system) => system.id)).toEqual(['search-system']);
+    });
+
     it('returns only latest systems when latestOnly is true', async () => {
       await writeSystem({
         id: 'payment-processing-system',

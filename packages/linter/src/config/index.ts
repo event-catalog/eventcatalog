@@ -44,6 +44,7 @@ const PLURAL_TO_SINGULAR: Record<string, string> = {
   services: 'service',
   agents: 'agent',
   adrs: 'adr',
+  proposals: 'proposal',
   domains: 'domain',
   systems: 'system',
   entities: 'entity',

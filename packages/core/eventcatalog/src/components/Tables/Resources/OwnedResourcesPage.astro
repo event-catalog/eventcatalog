@@ -6,6 +6,7 @@ import { buildUrl } from '@utils/url-builder';
 import { ResourcesTable } from '@components/Tables/Resources/ResourcesTable';
 import { getSchemaKeys, toResourceItem } from '@components/Tables/Resources/resource-items';
 import { getOwnedResources } from '@utils/collections/owned-resources';
+import { createProposalStatusBadge } from '@utils/collections/proposal-constants';
 
 interface Props {
   /** A team or user from getTeams / getUsers. */
@@ -17,7 +18,11 @@ const { owner, description } = Astro.props;
 
 const schemaKeys = await getSchemaKeys();
 const resources = getOwnedResources(owner).flatMap(({ collection, items }) =>
-  items.map((item) => toResourceItem(collection, item, schemaKeys))
+  items.map((item) => ({
+    ...toResourceItem(collection, item, schemaKeys),
+    // Proposals show their status (Draft, In Review…) in the table's Status column
+    ...(collection === 'proposals' ? { status: createProposalStatusBadge((item as any).data.status) } : {}),
+  }))
 );
 const count = `${resources.length} ${resources.length === 1 ? 'resource' : 'resources'}`;
 // Teams / Payments Platform / Owned Resources

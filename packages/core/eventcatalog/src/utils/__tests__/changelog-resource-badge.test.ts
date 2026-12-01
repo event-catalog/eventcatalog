@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, Box, ClipboardList, DatabaseIcon, Group, Package } from 'lucide-react';
+import { Bot, Box, ClipboardList, DatabaseIcon, Group, Lightbulb, Package } from 'lucide-react';
 import { ArrowsRightLeftIcon } from '@heroicons/react/20/solid';
 import {
   BoltIcon,
@@ -28,6 +28,7 @@ const expectedBadges: Record<(typeof changelogResourceCollections)[number], Chan
   channels: { content: 'Channel', icon: ArrowsRightLeftIcon, textColor: 'gray' },
   entities: { content: 'Entity', icon: Box, textColor: 'gray' },
   adrs: { content: 'Decision Record', icon: ClipboardList, textColor: 'gray' },
+  proposals: { content: 'Proposal', icon: Lightbulb, textColor: 'gray' },
   'data-products': { content: 'Data Product', icon: Package, textColor: 'gray' },
 };
 
@@ -46,8 +47,10 @@ describe('getChangelogResourceBadge', () => {
     }
   });
 
-  it('prerenders changelog pages for entities, channels, decision records and data products, because their sidebars link to them', () => {
-    expect(changelogResourceCollections).toEqual(expect.arrayContaining(['entities', 'channels', 'adrs', 'data-products']));
+  it('prerenders changelog pages for entities, channels, decision records, proposals and data products, because their sidebars link to them', () => {
+    expect(changelogResourceCollections).toEqual(
+      expect.arrayContaining(['entities', 'channels', 'adrs', 'proposals', 'data-products'])
+    );
   });
 
   it('returns undefined for collections that do not prerender changelog routes', () => {

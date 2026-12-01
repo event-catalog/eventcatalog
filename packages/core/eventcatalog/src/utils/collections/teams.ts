@@ -2,6 +2,7 @@ import type { CollectionTypes } from '@types';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { getAdrs } from './adrs';
+import { getProposals } from './proposals';
 
 export type Team = CollectionEntry<'teams'>;
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -16,7 +17,7 @@ export const getTeams = async (): Promise<Team[]> => {
   }
 
   // 1. Fetch all collections in parallel
-  const [allTeams, allAgents, allDomains, allSystems, allServices, allEvents, allCommands, allQueries, allAdrs] =
+  const [allTeams, allAgents, allDomains, allSystems, allServices, allEvents, allCommands, allQueries, allAdrs, allProposals] =
     await Promise.all([
       getCollection('teams'),
       getCollection('agents'),
@@ -27,6 +28,7 @@ export const getTeams = async (): Promise<Team[]> => {
       getCollection('commands'),
       getCollection('queries'),
       getAdrs({ getAllVersions: false }),
+      getProposals({ getAllVersions: false }),
     ]);
 
   // 2. Build Owner Index: Map<OwnerID, Item[]>
@@ -55,6 +57,7 @@ export const getTeams = async (): Promise<Team[]> => {
   addToIndex(allCommands);
   addToIndex(allQueries);
   addToIndex(allAdrs);
+  addToIndex(allProposals);
 
   // 3. Enrich teams using the ownership index
   const processedTeams = allTeams.map((team) => {
@@ -70,6 +73,7 @@ export const getTeams = async (): Promise<Team[]> => {
     const ownedCommands = ownedItems.filter((i) => i.collection === 'commands') as CollectionEntry<'commands'>[];
     const ownedQueries = ownedItems.filter((i) => i.collection === 'queries') as CollectionEntry<'queries'>[];
     const ownedAdrs = ownedItems.filter((i) => i.collection === 'adrs') as CollectionEntry<'adrs'>[];
+    const ownedProposals = ownedItems.filter((i) => i.collection === 'proposals') as CollectionEntry<'proposals'>[];
 
     return {
       ...team,
@@ -83,6 +87,7 @@ export const getTeams = async (): Promise<Team[]> => {
         ownedQueries,
         ownedEvents,
         ownedAdrs,
+        ownedProposals,
       },
     };
   });

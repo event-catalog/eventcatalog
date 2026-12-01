@@ -29,6 +29,7 @@ import {
 import { getColorAndIconForCollection } from '@utils/collections/icons';
 import { getCollectionTextColorClass } from '@utils/collection-colors';
 import { isIconPath, resolveIconUrl } from '@utils/icon';
+import { getBadgeTint } from '@utils/badge-styles';
 import { RowActionsMenu } from '../RowActionsMenu';
 import { TablePagination, useStoredPageSize } from '../TablePagination';
 import type { ResourceCollection, ResourceRelationship } from '@utils/collections/resources';
@@ -50,6 +51,8 @@ export interface ResourceItem {
   /** Matches the key the sidebar and the docs page favorite button use, so all three stay in sync. */
   favorite: { nodeKey: string; badge: string };
   relationship?: ResourceRelationship;
+  /** A status badge, e.g. a proposal's "In Review". The Status column only shows when a row has one. */
+  status?: { content: string; backgroundColor?: string; textColor?: string };
 }
 
 type TypeLabel = { plural: string; singular: string };
@@ -78,6 +81,7 @@ const RESOURCE_TYPE_LABELS: Record<ResourceCollection, TypeLabel> = {
   queries: { plural: 'Queries', singular: 'Query' },
   channels: { plural: 'Channels', singular: 'Channel' },
   adrs: { plural: 'Decision Records', singular: 'Decision Record' },
+  proposals: { plural: 'Proposals', singular: 'Proposal' },
 };
 
 const TYPE_ORDER = Object.keys(RESOURCE_TYPE_LABELS) as ResourceCollection[];
@@ -181,6 +185,7 @@ export function ResourcesTable({ resources, title, description, typeLabels }: Re
 
   // Every built-in page sets a relationship; keep the column out if a caller passes none.
   const hasRelationships = useMemo(() => resources.some((resource) => resource.relationship), [resources]);
+  const hasStatuses = useMemo(() => resources.some((resource) => resource.status), [resources]);
 
   // Like the type filters, only offer direction filters when there is more than one direction to pick from.
   const availableDirections = useMemo(
@@ -256,6 +261,24 @@ export function ResourcesTable({ resources, title, description, typeLabels }: Re
           );
         },
       }),
+      columnHelper.accessor((row) => row.status?.content ?? '', {
+        id: 'status',
+        header: 'Status',
+        cell: (info) => {
+          const { status } = info.row.original;
+          if (!status) return <span className="text-sm text-[rgb(var(--ec-page-text-muted))]">—</span>;
+          const tint = getBadgeTint(status);
+          // As the discover tables' status badges: outlined, with a dot in the status's colour
+          return (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-[rgb(var(--ec-page-border))] px-1.5 py-0.5 text-[11px] text-[rgb(var(--ec-page-text))]">
+              {tint && (
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: tint }} />
+              )}
+              {status.content}
+            </span>
+          );
+        },
+      }),
       columnHelper.accessor('version', {
         header: 'Version',
         cell: (info) => (
@@ -295,7 +318,7 @@ export function ResourcesTable({ resources, title, description, typeLabels }: Re
   const table = useReactTable({
     data: filtered,
     columns,
-    state: { sorting, columnVisibility: { relationship: hasRelationships } },
+    state: { sorting, columnVisibility: { relationship: hasRelationships, status: hasStatuses } },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),

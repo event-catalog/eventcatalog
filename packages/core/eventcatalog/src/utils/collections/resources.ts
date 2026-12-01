@@ -18,7 +18,8 @@ export type ResourceCollection =
   | 'commands'
   | 'queries'
   | 'channels'
-  | 'adrs';
+  | 'adrs'
+  | 'proposals';
 
 /** How a resource relates to the page's owner: which way a message flows, how a data store is used, or how it belongs to the owner. */
 export type ResourceRelationship =

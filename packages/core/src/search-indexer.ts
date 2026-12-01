@@ -25,6 +25,7 @@ type BuildSearchIndexOptions = {
 
 const RESOURCE_COLLECTIONS: Record<string, { docsPath: string; type: string }> = {
   adrs: { docsPath: 'adrs', type: 'Architecture Decision' },
+  proposals: { docsPath: 'proposals', type: 'Proposal' },
   agents: { docsPath: 'agents', type: 'Agent' },
   channels: { docsPath: 'channels', type: 'Channel' },
   commands: { docsPath: 'commands', type: 'Command' },

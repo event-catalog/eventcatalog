@@ -37,6 +37,17 @@ collections.adrs = [
   entry('adrs', 'ordering-adr', '1.0.0', { appliesTo: [{ type: 'service', id: 'ordering-service' }] }),
 ];
 
+collections.proposals = [
+  // Listed by the payments domain
+  entry('proposals', 'payments-split', '0.1.0'),
+  entry('proposals', 'payments-split', '0.2.0'),
+  // Impacts a service in the payments domain
+  entry('proposals', 'faster-payments', '1.0.0', { impacts: [{ type: 'service', id: 'payment-service' }] }),
+  // Impacts only a resource outside the payments domain
+  entry('proposals', 'ordering-change', '1.0.0', { impacts: [{ type: 'service', id: 'ordering-service' }] }),
+];
+collections.domains[1].data.proposals = [{ id: 'payments-split' }];
+
 const loadCollection = async (collection: (typeof MCP_SCOPE_COLLECTIONS)[number]) => collections[collection];
 
 const domainGraph = {
@@ -107,5 +118,28 @@ describe('resolveMcpScope', () => {
     await expect(resolveMcpScope({ kind: 'domain', id: 'missing' }, loadCollection, loadGraph)).rejects.toBeInstanceOf(
       McpScopeNotFoundError
     );
+  });
+
+  describe('proposals', () => {
+    it('includes the latest version of each proposal that the domain lists', async () => {
+      const scope = await resolveMcpScope({ kind: 'domain', id: 'payments' }, loadCollection, loadGraph);
+
+      expect(scope.has('proposals', 'payments-split', '0.2.0')).toBe(true);
+      expect(scope.has('proposals', 'payments-split', '0.1.0')).toBe(false);
+    });
+
+    it('includes proposals that impact a resource in the scope, and leaves out proposals that impact only other resources', async () => {
+      const scope = await resolveMcpScope({ kind: 'domain', id: 'payments' }, loadCollection, loadGraph);
+
+      expect(scope.has('proposals', 'faster-payments', '1.0.0')).toBe(true);
+      expect(scope.has('proposals', 'ordering-change')).toBe(false);
+    });
+
+    it('includes proposals that impact a resource in a system scope', async () => {
+      const scope = await resolveMcpScope({ kind: 'system', id: 'payment-system' }, loadCollection, loadGraph);
+
+      expect(scope.has('proposals', 'faster-payments', '1.0.0')).toBe(true);
+      expect(scope.has('proposals', 'payments-split')).toBe(false);
+    });
   });
 });

@@ -542,6 +542,51 @@ describe('validateSchema', () => {
       expect(validateSchema(parsedFile).map((error) => error.message)).toEqual(['date: Invalid date']);
     });
 
+    it('accepts a proposal with a status, and no date', () => {
+      const parsedFile = createParsedFile('proposal', {
+        id: 'split-orders',
+        name: 'Split orders',
+        version: '0.1.0',
+        status: 'in-review',
+        authors: ['dboyne'],
+        impacts: [{ type: 'service', id: 'OrderService' }],
+        decisions: [{ id: 'adr-001' }],
+        supersedes: [{ id: 'single-warehouse-orders' }],
+      });
+
+      expect(validateSchema(parsedFile)).toHaveLength(0);
+    });
+
+    it('reports a proposal status that is not one of the proposal statuses', () => {
+      const parsedFile = createParsedFile('proposal', {
+        id: 'split-orders',
+        name: 'Split orders',
+        version: '0.1.0',
+        status: 'proposed',
+      });
+
+      expect(validateSchema(parsedFile).map((error) => error.message)).toEqual([
+        "status: Invalid enum value. Expected 'draft' | 'in-review' | 'accepted' | 'rejected', received 'proposed'",
+      ]);
+    });
+
+    it('accepts proposals listed on a domain and on a system', () => {
+      const domain = createParsedFile('domain', {
+        id: 'Ordering',
+        name: 'Ordering',
+        version: '1.0.0',
+        proposals: [{ id: 'split-orders' }],
+      });
+      const system = createParsedFile('system', {
+        id: 'search',
+        name: 'Search',
+        version: '1.0.0',
+        proposals: [{ id: 'real-time' }],
+      });
+
+      expect([...validateSchema(domain), ...validateSchema(system)]).toHaveLength(0);
+    });
+
     it('accepts a channel type of queue, topic or stream, and nothing else', () => {
       for (const type of ['queue', 'topic', 'stream']) {
         expect(

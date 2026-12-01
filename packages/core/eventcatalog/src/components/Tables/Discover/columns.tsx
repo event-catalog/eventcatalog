@@ -10,6 +10,7 @@ import { isIconPath, resolveIconUrl } from '@utils/icon';
 import type { DiscoverTableData, CollectionType } from './DiscoverTable';
 import type { TableConfiguration } from '@types';
 import { formatAdrDate, isAdrCollection } from '@utils/collections/adr-constants';
+import { isProposalCollection } from '@utils/collections/proposal-constants';
 import { CornerDownRight } from 'lucide-react';
 import { RowActionsMenu } from '../RowActionsMenu';
 
@@ -197,7 +198,7 @@ const DiscoverRowActions = ({ item, collectionType }: { item: DiscoverTableData;
       title={item.data.name}
       href={buildUrl(`/docs/${item.collection}/${item.data.id}/${item.data.version}`)}
       visualiserHref={
-        isAdrCollection(item.collection)
+        isAdrCollection(item.collection) || isProposalCollection(item.collection)
           ? undefined
           : buildUrl(`/visualiser/${item.collection}/${item.data.id}/${item.data.version}`)
       }
@@ -374,16 +375,8 @@ export const getAgentColumns = (tableConfiguration: TableConfiguration) => [
 // ============================================================================
 // ADR COLUMNS
 // ============================================================================
-export const getAdrColumns = (tableConfiguration: TableConfiguration) => [
-  columnHelper.accessor('data.name', {
-    id: 'name',
-    header: () => <span>{tableConfiguration?.columns?.name?.label || 'Decision record'}</span>,
-    cell: (info) => <ResourceNameCell item={info.row.original} />,
-    meta: {
-      filterVariant: 'name',
-    },
-  }),
-  createSummaryColumn(tableConfiguration),
+// Status and date columns, shared by decision records and proposals
+const createStatusAndDateColumns = (tableConfiguration: TableConfiguration) => [
   columnHelper.accessor('data.statusBadge', {
     id: 'status',
     header: () => <span>{tableConfiguration?.columns?.status?.label || 'Status'}</span>,
@@ -414,8 +407,39 @@ export const getAdrColumns = (tableConfiguration: TableConfiguration) => [
       showFilter: false,
     },
   }),
+];
+
+export const getAdrColumns = (tableConfiguration: TableConfiguration) => [
+  columnHelper.accessor('data.name', {
+    id: 'name',
+    header: () => <span>{tableConfiguration?.columns?.name?.label || 'Decision record'}</span>,
+    cell: (info) => <ResourceNameCell item={info.row.original} />,
+    meta: {
+      filterVariant: 'name',
+    },
+  }),
+  createSummaryColumn(tableConfiguration),
+  ...createStatusAndDateColumns(tableConfiguration),
   createBadgesColumn(tableConfiguration),
   createActionsColumn('adrs', tableConfiguration),
+];
+
+// ============================================================================
+// PROPOSAL COLUMNS
+// ============================================================================
+export const getProposalColumns = (tableConfiguration: TableConfiguration) => [
+  columnHelper.accessor('data.name', {
+    id: 'name',
+    header: () => <span>{tableConfiguration?.columns?.name?.label || 'Proposal'}</span>,
+    cell: (info) => <ResourceNameCell item={info.row.original} />,
+    meta: {
+      filterVariant: 'name',
+    },
+  }),
+  createSummaryColumn(tableConfiguration),
+  ...createStatusAndDateColumns(tableConfiguration),
+  createBadgesColumn(tableConfiguration),
+  createActionsColumn('proposals', tableConfiguration),
 ];
 
 // ============================================================================
@@ -738,6 +762,8 @@ export const getDiscoverColumns = (collectionType: CollectionType, tableConfigur
       return getAgentColumns(tableConfiguration);
     case 'adrs':
       return getAdrColumns(tableConfiguration);
+    case 'proposals':
+      return getProposalColumns(tableConfiguration);
     case 'events':
       return getEventColumns(tableConfiguration);
     case 'commands':

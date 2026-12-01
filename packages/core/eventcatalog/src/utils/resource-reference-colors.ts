@@ -16,6 +16,7 @@ export type ResourceReferenceType =
   | 'user'
   | 'team'
   | 'doc'
+  | 'proposal'
   | 'data-product';
 
 const resourceTypeToCollection = {

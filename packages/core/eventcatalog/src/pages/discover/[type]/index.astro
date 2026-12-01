@@ -2,6 +2,7 @@
 import { getCommands } from '@utils/collections/commands';
 import { getAgents } from '@utils/collections/agents';
 import { createAdrStatusBadge, getAdrs } from '@utils/collections/adrs';
+import { createProposalStatusBadge, getProposals } from '@utils/collections/proposals';
 import { getDomains, getDomainsForAgent, getDomainsForService } from '@utils/collections/domains';
 import { getEvents } from '@utils/collections/events';
 import { getServices } from '@utils/collections/services';
@@ -37,6 +38,7 @@ const queries = await getQueries();
 const commands = await getCommands();
 const agents = await getAgents();
 const adrs = await getAdrs();
+const proposals = await getProposals();
 const services = await getServices();
 const domains = await getDomains({ getAllVersions: false });
 const systems = await getSystems({ getAllVersions: false });
@@ -141,6 +143,16 @@ const typeConfig: Record<
       { id: 'hasDecisionMakers', label: 'Has Decision Makers' },
     ],
   },
+  proposals: {
+    label: 'Proposals',
+    description: 'Ideas and designs being considered, with their status and what they could impact.',
+    propertyOptions: [
+      { id: 'hasOwners', label: 'Has Owners' },
+      { id: 'hasAuthors', label: 'Has Authors' },
+      { id: 'hasImpacts', label: 'Impacts Resources' },
+      { id: 'hasDecisions', label: 'Has Decision Records' },
+    ],
+  },
   'external-systems': {
     label: 'External Systems',
     description: 'External systems you connect to, and the contracts around them.',
@@ -193,6 +205,7 @@ const collectionKinds = [
   { id: 'external-systems', label: typeConfig['external-systems'].label, count: externalSystems.length },
   { id: 'agents', label: typeConfig.agents.label, count: agents.length },
   { id: 'adrs', label: typeConfig.adrs.label, count: adrs.length },
+  { id: 'proposals', label: typeConfig.proposals.label, count: proposals.length },
   { id: 'data-products', label: typeConfig['data-products'].label, count: dataProducts.length },
   { id: 'containers', label: typeConfig.containers.label, count: containers.length },
   { id: 'events', label: typeConfig.events.label, count: events.length },
@@ -348,6 +361,9 @@ const tableData = enrichedData.map((d: any) => ({
   hasTools: type === 'agents' ? (d.data?.tools || []).length > 0 : false,
   hasAppliesTo: type === 'adrs' ? (d.data?.appliesTo || []).length > 0 : false,
   hasDecisionMakers: type === 'adrs' ? (d.data?.decisionMakers || []).length > 0 : false,
+  hasAuthors: type === 'proposals' ? (d.data?.authors || []).length > 0 : false,
+  hasImpacts: type === 'proposals' ? (d.data?.impacts || []).length > 0 : false,
+  hasDecisions: type === 'proposals' ? (d.data?.decisions || []).length > 0 : false,
   // Data-product-specific properties
   hasInputs: type === 'data-products' ? (d.data?.inputs || []).length > 0 : false,
   hasOutputs: type === 'data-products' ? (d.data?.outputs || []).length > 0 : false,
@@ -364,7 +380,11 @@ const tableData = enrichedData.map((d: any) => ({
     badges: d.data?.badges?.map((badge: any) => ({ ...badge, iconSvg: badge.icon ? getIconSvg(badge.icon) : undefined })),
     status: d.data?.status,
     date: d.data?.date,
-    statusBadge: d.data?.status ? createAdrStatusBadge(d.data.status) : undefined,
+    statusBadge: d.data?.status
+      ? type === 'proposals'
+        ? createProposalStatusBadge(d.data.status)
+        : createAdrStatusBadge(d.data.status)
+      : undefined,
     producers: d.data?.producers?.map(mapToItem) ?? [],
     consumers: d.data?.consumers?.map(mapToItem) ?? [],
     receives: d.data?.receives?.map(mapToItem) ?? [],

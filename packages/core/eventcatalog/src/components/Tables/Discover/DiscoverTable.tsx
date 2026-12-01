@@ -21,6 +21,7 @@ import { FilterDropdown, CheckboxItem } from './FilterComponents';
 import { getDiscoverColumns } from './columns';
 import { TablePagination, useStoredPageSize } from '../TablePagination';
 import { formatAdrStatus, type AdrStatus } from '@utils/collections/adr-constants';
+import { formatProposalStatus, type ProposalStatus } from '@utils/collections/proposal-constants';
 import { buildDiscoverFilterSearch, filterKnownValues, parseDiscoverFilterSearch } from './url-filters';
 
 export type CollectionType =
@@ -29,6 +30,7 @@ export type CollectionType =
   | 'commands'
   | 'queries'
   | 'adrs'
+  | 'proposals'
   | 'services'
   | 'external-systems'
   | 'domains'
@@ -50,6 +52,9 @@ export interface DiscoverTableData {
   hasModel?: boolean;
   hasAppliesTo?: boolean;
   hasDecisionMakers?: boolean;
+  hasAuthors?: boolean;
+  hasImpacts?: boolean;
+  hasDecisions?: boolean;
   hasInputs?: boolean;
   hasOutputs?: boolean;
   hasServices?: boolean;
@@ -220,6 +225,8 @@ export function DiscoverTable<T extends DiscoverTableData>({
     });
     return Array.from(badgeMap.values()).sort((a, b) => b.count - a.count);
   }, [initialData]);
+  // Decision records and proposals have a status to filter by
+  const hasStatusFilter = collectionType === 'adrs' || collectionType === 'proposals';
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     initialData.forEach((item) => {
@@ -234,11 +241,14 @@ export function DiscoverTable<T extends DiscoverTableData>({
       Object.keys(statusCounts)
         .map((status) => ({
           id: status,
-          name: formatAdrStatus(status as AdrStatus),
+          name:
+            collectionType === 'proposals'
+              ? formatProposalStatus(status as ProposalStatus)
+              : formatAdrStatus(status as AdrStatus),
           count: statusCounts[status],
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [statusCounts]
+    [collectionType, statusCounts]
   );
   const [initialUrlFilters] = useState(() =>
     parseDiscoverFilterSearch(typeof window === 'undefined' ? '' : window.location.search)
@@ -285,9 +295,7 @@ export function DiscoverTable<T extends DiscoverTableData>({
     filterKnownValues(initialUrlFilters.properties, new Set(propertyOptions.map((property) => property.id)))
   );
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>(() =>
-    collectionType === 'adrs'
-      ? filterKnownValues(initialUrlFilters.statuses, new Set(statusOptions.map((status) => status.id)))
-      : []
+    hasStatusFilter ? filterKnownValues(initialUrlFilters.statuses, new Set(statusOptions.map((status) => status.id))) : []
   );
   const selectedKind = collectionKinds.find((kind) => kind.id === collectionType);
   const knownFilterValues = useMemo(
@@ -301,7 +309,7 @@ export function DiscoverTable<T extends DiscoverTableData>({
       domainTypes: collectionType === 'domains' ? new Set(DOMAIN_TYPE_OPTIONS.map((option) => option.id)) : new Set<string>(),
       badges: new Set(allBadges.map((badge) => badge.content)),
       properties: new Set(propertyOptions.map((property) => property.id)),
-      statuses: collectionType === 'adrs' ? new Set(statusOptions.map((status) => status.id)) : new Set<string>(),
+      statuses: hasStatusFilter ? new Set(statusOptions.map((status) => status.id)) : new Set<string>(),
     }),
     [
       agentModels,
@@ -492,6 +500,12 @@ export function DiscoverTable<T extends DiscoverTableData>({
           if (prop === 'hasModel' && !row.hasModel) return false;
           if (prop === 'hasTools' && !row.hasTools) return false;
           if (prop === 'isDeprecated' && !row.isDeprecated) return false;
+          // Decision record and proposal checks
+          if (prop === 'hasAppliesTo' && !row.hasAppliesTo) return false;
+          if (prop === 'hasDecisionMakers' && !row.hasDecisionMakers) return false;
+          if (prop === 'hasAuthors' && !row.hasAuthors) return false;
+          if (prop === 'hasImpacts' && !row.hasImpacts) return false;
+          if (prop === 'hasDecisions' && !row.hasDecisions) return false;
 
           // Message-specific checks
           if (prop === 'hasProducers') {
@@ -1074,8 +1088,8 @@ export function DiscoverTable<T extends DiscoverTableData>({
               </div>
             )}
 
-            {/* ADR Status Filter */}
-            {collectionType === 'adrs' && statusOptions.length > 0 && (
+            {/* Status filter (decision records and proposals) */}
+            {hasStatusFilter && statusOptions.length > 0 && (
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[rgb(var(--ec-page-text-muted))]">Status</label>
                 <FilterDropdown

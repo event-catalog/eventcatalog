@@ -26,6 +26,8 @@ const normalizeResourceType = (type: unknown): ResourceType | undefined => {
     agents: 'agent',
     adr: 'adr',
     adrs: 'adr',
+    proposal: 'proposal',
+    proposals: 'proposal',
     service: 'service',
     services: 'service',
     event: 'event',
@@ -314,6 +316,7 @@ const extractReferences = (parsedFile: ParsedFile): ReferenceInfo[] => {
     addReferences(references, frontmatter['data-products'], ['dataProduct'], 'data-products');
     addReferences(references, frontmatter.dataProducts, ['dataProduct'], 'dataProducts');
     addReferences(references, frontmatter.flows, ['flow'], 'flows');
+    addReferences(references, frontmatter.proposals, ['proposal'], 'proposals');
     addReferences(references, frontmatter.sends, MESSAGE_TYPES, 'sends');
     addReferences(references, frontmatter.receives, MESSAGE_TYPES, 'receives');
     addTriggerReferences(references, frontmatter.receives);
@@ -338,6 +341,7 @@ const extractReferences = (parsedFile: ParsedFile): ReferenceInfo[] => {
     addReferences(references, frontmatter.entities, ['entity'], 'entities');
     addReferences(references, frontmatter.containers, ['container'], 'containers');
     addReferences(references, frontmatter.relationships, ['system'], 'relationships');
+    addReferences(references, frontmatter.proposals, ['proposal'], 'proposals');
   }
 
   if (file.resourceType === 'flow' && frontmatter.steps && Array.isArray(frontmatter.steps)) {
@@ -453,6 +457,22 @@ const extractReferences = (parsedFile: ParsedFile): ReferenceInfo[] => {
     addReferences(references, frontmatter.amends, ['adr'], 'amends');
     addReferences(references, frontmatter.amendedBy, ['adr'], 'amendedBy');
     addReferences(references, frontmatter.related, ['adr'], 'related');
+  }
+
+  if (file.resourceType === 'proposal') {
+    if (frontmatter.authors && Array.isArray(frontmatter.authors)) {
+      frontmatter.authors.forEach((author: unknown, index: number) => {
+        addReference(references, author, ['user', 'team'], `authors[${index}]`);
+      });
+    }
+    if (frontmatter.impacts && Array.isArray(frontmatter.impacts)) {
+      frontmatter.impacts.forEach((target: unknown, index: number) => {
+        addTypedReference(references, target, `impacts[${index}]`);
+      });
+    }
+    addReferences(references, frontmatter.decisions, ['adr'], 'decisions');
+    addReferences(references, frontmatter.supersedes, ['proposal'], 'supersedes');
+    addReferences(references, frontmatter.supersededBy, ['proposal'], 'supersededBy');
   }
 
   if (file.resourceType === 'team' && frontmatter.members && Array.isArray(frontmatter.members)) {

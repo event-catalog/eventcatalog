@@ -96,6 +96,37 @@ Creates and tracks customer orders.
     expect(records[0].content).toContain('platform');
   });
 
+  it('indexes a proposal that sits inside a domain folder as a proposal', async () => {
+    const projectDir = await createTempCatalog();
+    const proposalDir = path.join(projectDir, 'domains', 'Ordering', 'proposals', 'split-orders');
+    await fs.mkdir(proposalDir, { recursive: true });
+    await fs.writeFile(
+      path.join(proposalDir, 'index.mdx'),
+      `---
+id: split-orders
+name: Split orders across warehouses
+version: 0.1.0
+status: in-review
+summary: Fulfil one order from more than one warehouse.
+---
+
+Split an order into shipments.
+`
+    );
+
+    const records = await collectSearchRecords({ projectDir, config });
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      url: '/docs/proposals/split-orders/0.1.0',
+      title: 'Split orders across warehouses',
+      type: 'Proposal',
+      collection: 'proposals',
+      id: 'split-orders',
+      version: '0.1.0',
+    });
+  });
+
   it('does not index draft resources when draft is configured with a message', async () => {
     const projectDir = await createTempCatalog();
     await fs.mkdir(path.join(projectDir, 'services', 'DraftService'), { recursive: true });

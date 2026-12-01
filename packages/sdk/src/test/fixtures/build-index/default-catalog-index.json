@@ -866,6 +866,33 @@
       "container_type": "database"
     },
     {
+      "type": "diagram",
+      "id": "real-time-indexing-pipeline",
+      "version": "1.0.0",
+      "name": "Real-time search indexing pipeline",
+      "contentPath": "domains/Catalog/systems/search-system/proposals/real-time-search-indexing/diagrams/real-time-indexing-pipeline/index.mdx",
+      "contentHash": "sha256:5bcb03bf726595b2611e9b32d516a7d5d070a06261f635e19c35a05176441b47",
+      "owners": ["search-platform"]
+    },
+    {
+      "type": "diagram",
+      "id": "split-order-fulfilment",
+      "version": "0.1.0",
+      "name": "Split order fulfilment",
+      "contentPath": "domains/Ordering/proposals/split-orders-across-warehouses/diagrams/split-order-fulfilment/index.mdx",
+      "contentHash": "sha256:04ccd6de8e260b3f4c6cb0b3b610b3445f2b6d1464ad2d4d1b5650218b076d7f",
+      "owners": ["ordering-platform"]
+    },
+    {
+      "type": "diagram",
+      "id": "split-orders-current-vs-proposed",
+      "version": "0.1.0",
+      "name": "Split orders: today vs proposed",
+      "contentPath": "domains/Ordering/proposals/split-orders-across-warehouses/diagrams/split-orders-current-vs-proposed/index.mdx",
+      "contentHash": "sha256:dd5f56b8902cc8d9dff31170da4db7d4c24e1f726b517e9dc19d6cc3a4fecfb3",
+      "owners": ["ordering-platform"]
+    },
+    {
       "type": "domain",
       "id": "catalog",
       "version": "1.0.0",
@@ -1217,7 +1244,7 @@
       "version": "1.0.0",
       "name": "Ordering",
       "contentPath": "domains/Ordering/index.mdx",
-      "contentHash": "sha256:b343c252eebe8d3d4afb0b7963da18ba66496f4854022036784fcb9eab38fdc4",
+      "contentHash": "sha256:f4b15bb965a30e879849f40c8e8b8fbb53382f59d19a412be836c25bd5c3e5bc",
       "owners": ["ordering-platform"],
       "sidecars": [
         {
@@ -1247,6 +1274,10 @@
         {
           "path": "domains/Ordering/docs/runbooks/_category_.json",
           "hash": "sha256:efd0c585c3b7d6406b58ac9d5462cd91ff5ce25a4b9c98a4e130a5aa90143011"
+        },
+        {
+          "path": "domains/Ordering/proposals/split-orders-across-warehouses/index.mdx",
+          "hash": "sha256:0283f192d96b8fe23dc1af453746e278f9d8076d1114f0244e3adcb8acce0461"
         },
         {
           "path": "domains/Ordering/sidebar.json",
@@ -5714,8 +5745,18 @@
       "version": "1.0.0",
       "name": "Search System",
       "contentPath": "domains/Catalog/systems/search-system/index.mdx",
-      "contentHash": "sha256:39d88953fc10b9accd655d8cd82e6f5365dfa760203c923f398cd352b83e2092",
+      "contentHash": "sha256:d00ac48d8725956e811cfae1ed8403079ea7b4f65a3a1735b2f22ae6dbe5f179",
       "owners": ["search-platform"],
+      "sidecars": [
+        {
+          "path": "domains/Catalog/systems/search-system/proposals/hourly-search-reindex/index.mdx",
+          "hash": "sha256:3488c16a7ce3497c97f0c87e3840ad7fd0ce0931209640fc7b8d154b96208a77"
+        },
+        {
+          "path": "domains/Catalog/systems/search-system/proposals/real-time-search-indexing/index.mdx",
+          "hash": "sha256:b919c8c53b8783e3f1ba646163065017d784f3bb3b84966b3396583ee2486e7f"
+        }
+      ],
       "services": [
         {
           "id": "search-api"
