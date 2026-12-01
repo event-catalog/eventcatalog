@@ -1,5 +1,12 @@
 # @eventcatalog/diff
 
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [908bd74]
+  - @eventcatalog/sdk@2.33.1
+
 ## 0.1.10
 
 ### Patch Changes

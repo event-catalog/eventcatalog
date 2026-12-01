@@ -1,5 +1,20 @@
 # @eventcatalog/core
 
+## 5.21.0
+
+### Minor Changes
+
+- 908bd74: Add proposals, a new resource for documenting a change to your architecture before you build it. Put a proposal in any `proposals/` folder (at the root, or inside a domain or system) and give it a `status` (`draft`, `in-review`, `accepted` or `rejected`). Link it to the resources it `impacts`, the ADRs that came from its review (`decisions`), its `diagrams`, and the proposals it `supersedes`; each shows in the proposal's sidebar, and a superseded proposal shows a banner linking to its replacement. Domains and systems can list their `proposals`, which adds a Proposals page to their Quick Reference. Proposals are in Browse (grouped by status), Discover (with a status filter), search, team and user Owned Resources pages, llms.txt, and the MCP server and AI chat, including domain and system scoped MCP servers. The linter validates proposals and their references, and the SDK no longer reads proposals nested in a domain or system as domains or systems.
+
+### Patch Changes
+
+- 908bd74: Fix the Markdown version of ADR pages (`/docs/adrs/{id}/{version}.md`), which returned a 404, so "Copy as Markdown" works on ADRs and llms.txt now lists your ADRs with their status. The "Applies To Resources" and "Has Decision Makers" filters on the Decision Records discover page now filter the table.
+- Updated dependencies [908bd74]
+  - @eventcatalog/linter@1.5.0
+  - @eventcatalog/sdk@2.33.1
+  - @eventcatalog/exporters@0.1.8
+  - @eventcatalog/fitness@0.1.5
+
 ## 5.20.1
 
 ### Patch Changes
