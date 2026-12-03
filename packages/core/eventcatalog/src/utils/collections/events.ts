@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap } from './util';
+import { createVersionedMap, isArchivedVersion } from './util';
 import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -51,7 +51,7 @@ export const getEvents = async ({ getAllVersions = true, hydrateServices = true 
 
   // 3. Filter events
   const targetEvents = allEvents.filter((event) => {
-    if (!getAllVersions && event.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(event.filePath)) return false;
     return true;
   });
 

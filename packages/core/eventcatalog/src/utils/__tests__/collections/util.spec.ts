@@ -10,6 +10,8 @@ import {
   getResourceTypeLabel,
   getSpecificationCodeLanguage,
   getSpecificationMediaType,
+  isArchivedVersion,
+  isCurrentVersion,
   isSameVersion,
   processSpecifications,
   satisfies,
@@ -238,6 +240,22 @@ describe('Collections - utils', () => {
       { filePath: '/catalog/events/OrderPlaced/versioned/0.0.1/index.mdx', folder: '0.0.1' },
     ])('gets the folder of $filePath', ({ filePath, folder }) => {
       expect(getFolderNameFromFilePath(filePath)).toBe(folder);
+    });
+  });
+
+  describe('isArchivedVersion and isCurrentVersion', () => {
+    it.each([
+      { filePath: 'services/Orders/versioned/1.0.0/index.mdx', archived: true },
+      { filePath: 'domains\\Orders\\services\\Inventory\\versioned\\1.0.0\\index.mdx', archived: true },
+      { filePath: 'domains/Orders/versioned/1.0.0/entities/Order/index.mdx', archived: true },
+      { filePath: 'services/Orders/index.mdx', archived: false },
+      { filePath: 'services/unversioned-api/index.mdx', archived: false },
+      { filePath: 'services/versioned-api/index.mdx', archived: false },
+      { filePath: 'services/Orders/versioned.mdx', archived: false },
+      { filePath: undefined, archived: false },
+    ])('treats $filePath as archived: $archived', ({ filePath, archived }) => {
+      expect(isArchivedVersion(filePath)).toBe(archived);
+      expect(isCurrentVersion({ filePath })).toBe(!archived);
     });
   });
 

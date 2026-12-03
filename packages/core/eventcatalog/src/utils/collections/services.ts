@@ -8,6 +8,7 @@ import {
   versionMatches,
   processSpecifications,
   getItemsFromCollectionByIdAndSemverOrLatest,
+  isArchivedVersion,
 } from '@utils/collections/util';
 import { getChannels } from './channels';
 
@@ -54,7 +55,7 @@ export const getServices = async ({ getAllVersions = true, returnBody = false }:
 
   // 3. Filter services
   const targetServices = allServices.filter((service) => {
-    if (!getAllVersions && service.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(service.filePath)) return false;
     return true;
   });
 

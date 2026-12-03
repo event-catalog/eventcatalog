@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap } from './util';
+import { createVersionedMap, isArchivedVersion } from './util';
 import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -50,7 +50,7 @@ export const getQueries = async ({ getAllVersions = true, hydrateServices = true
 
   // 3. Filter queries
   const targetQueries = allQueries.filter((query) => {
-    if (!getAllVersions && query.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(query.filePath)) return false;
     return true;
   });
 

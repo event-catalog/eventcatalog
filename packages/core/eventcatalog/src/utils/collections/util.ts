@@ -16,6 +16,17 @@ export const getFolderNameFromFilePath = (filePath: string): string => {
   return pathSegments(filePath).at(-2) ?? '';
 };
 
+/**
+ * Whether a collection entry's file is an older version of a resource, kept under a `versioned`
+ * folder (e.g. `services/Orders/versioned/1.0.0/index.mdx`). Matches the folder name exactly, so a
+ * current resource in a folder such as `unversioned-api` is not mistaken for an older version.
+ */
+export const isArchivedVersion = (filePath: string | undefined): boolean =>
+  !!filePath && pathSegments(filePath).slice(0, -1).includes('versioned');
+
+/** Whether a collection entry is the current version of its resource (not under a `versioned` folder). */
+export const isCurrentVersion = (entry: { filePath?: string }): boolean => !isArchivedVersion(entry.filePath);
+
 // --- SPECIFICATION HELPERS ---
 
 export type SpecificationType = 'asyncapi' | 'openapi' | 'graphql' | 'generic';

@@ -1,4 +1,5 @@
 import type { CollectionEntry } from 'astro:content';
+import { isCurrentVersion } from '@utils/collections/util';
 
 export type Lane = { id: string; name: string };
 
@@ -30,7 +31,6 @@ type Resource = { data: { id: string; name?: string; owners?: (string | { id: st
 
 // Lanes use the latest version of each domain and system (as the collection
 // utils do when they don't ask for every version)
-export const isLatest = (entry: { filePath?: string }) => !entry.filePath?.includes('versioned');
 export const toLane = (entry: Resource): Lane => ({ id: entry.data.id, name: entry.data.name || entry.data.id });
 const pointerIds = (pointers?: { id: string }[]) => (pointers || []).map((pointer) => pointer.id);
 
@@ -45,14 +45,14 @@ export const createLaneIndex = ({ domains, systems, teams, users }: LaneCollecti
   const systemOf = new Map<string, Lane>();
   const domainOf = new Map<string, Lane>();
 
-  const latestSystems = systems.filter(isLatest);
+  const latestSystems = systems.filter(isCurrentVersion);
   for (const system of latestSystems) {
     for (const id of [...pointerIds(system.data.services), ...pointerIds(system.data.containers)]) {
       if (!systemOf.has(id)) systemOf.set(id, toLane(system));
     }
   }
 
-  const latestDomains = domains.filter(isLatest);
+  const latestDomains = domains.filter(isCurrentVersion);
   // Resources a domain lists directly win over ones it gets through its systems
   for (const domain of latestDomains) {
     const direct = [

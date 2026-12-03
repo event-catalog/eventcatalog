@@ -92,6 +92,28 @@ const teamOwnedProposal = {
   },
 };
 
+const currentTeamService = {
+  id: 'services/Orders/index.mdx',
+  collection: 'services',
+  filePath: 'services/Orders/index.mdx',
+  data: { id: 'Orders', version: '2.0.0', owners: [{ id: 'platform' }] },
+};
+
+const archivedTeamService = {
+  id: 'services/Orders/versioned/1.0.0/index.mdx',
+  collection: 'services',
+  filePath: 'services/Orders/versioned/1.0.0/index.mdx',
+  data: { id: 'Orders', version: '1.0.0', owners: [{ id: 'platform' }] },
+};
+
+// A current service whose folder name contains "versioned" (not an older version)
+const teamServiceInUnversionedFolder = {
+  id: 'services/unversioned-api/index.mdx',
+  collection: 'services',
+  filePath: 'services/unversioned-api/index.mdx',
+  data: { id: 'UnversionedApi', version: '1.0.0', owners: [{ id: 'platform' }] },
+};
+
 vi.mock('astro:content', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('astro:content')>()),
@@ -107,6 +129,8 @@ vi.mock('astro:content', async (importOriginal) => {
           return Promise.resolve([userOwnedSystem, teamOwnedSystem]);
         case 'proposals':
           return Promise.resolve([userOwnedProposal, teamOwnedProposal]);
+        case 'services':
+          return Promise.resolve([currentTeamService, archivedTeamService, teamServiceInUnversionedFolder]);
         default:
           return Promise.resolve([]);
       }
@@ -150,6 +174,26 @@ describe('user and team system ownership', () => {
     const teams = await getTeams();
 
     expect((teams[0].data as any).ownedSystems.map((system: any) => system.data.id)).toEqual(['PaymentsPlatform']);
+  });
+});
+
+describe('user and team ownership across versions', () => {
+  const toIdAndVersion = (service: any) => `${service.data.id}@${service.data.version}`;
+
+  it('lists only the current version of the services a team owns', async () => {
+    const { getTeams } = await import('../../collections/teams');
+
+    const teams = await getTeams();
+
+    expect((teams[0].data as any).ownedServices.map(toIdAndVersion)).toEqual(['Orders@2.0.0', 'UnversionedApi@1.0.0']);
+  });
+
+  it('lists only the current version of the services a user owns through their teams', async () => {
+    const { getUsers } = await import('../../collections/users');
+
+    const users = await getUsers();
+
+    expect((users[0].data as any).ownedServices.map(toIdAndVersion)).toEqual(['Orders@2.0.0', 'UnversionedApi@1.0.0']);
   });
 });
 

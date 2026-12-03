@@ -1,5 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { createVersionedMap, findInMap, versionMatches } from '@utils/collections/util';
+import { createVersionedMap, findInMap, versionMatches, isArchivedVersion } from '@utils/collections/util';
 export {
   PROPOSAL_STATUS,
   PROPOSAL_STATUS_VALUES,
@@ -30,7 +30,7 @@ export const getProposals = async ({ getAllVersions = true, returnBody = false }
   const allProposals = await getCollection('proposals');
   const proposalMap = createVersionedMap(allProposals);
 
-  const targetProposals = allProposals.filter((proposal) => getAllVersions || !proposal.filePath?.includes('versioned'));
+  const targetProposals = allProposals.filter((proposal) => getAllVersions || !isArchivedVersion(proposal.filePath));
 
   const processedProposals = targetProposals.map((proposal) => {
     const versions = proposalMap.get(proposal.data.id) || [];

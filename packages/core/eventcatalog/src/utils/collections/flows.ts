@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap, findInMap, getVersionedMap, uniqueResources } from '@utils/collections/util';
+import { createVersionedMap, findInMap, getVersionedMap, uniqueResources, isArchivedVersion } from '@utils/collections/util';
 import { getDomains } from './domains';
 import { getServices } from './services';
 import { getAgents } from './agents';
@@ -46,7 +46,7 @@ export const getFlows = async ({ getAllVersions = true }: Props = {}): Promise<F
 
   // 3. Filter flows
   const targetFlows = allFlows.filter((flow) => {
-    if (!getAllVersions && flow.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(flow.filePath)) return false;
     return true;
   });
 

@@ -7,6 +7,7 @@ import {
   getVersionedMap,
   satisfies,
   uniqueResources,
+  isArchivedVersion,
 } from './util';
 import type { CollectionMessageTypes } from '@types';
 
@@ -90,7 +91,7 @@ export const getChannels = async ({ getAllVersions = true }: Props = {}): Promis
 
   // 5. Filter channels
   const targetChannels = allChannels.filter((channel) => {
-    if (!getAllVersions && channel.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(channel.filePath)) return false;
     return true;
   });
 

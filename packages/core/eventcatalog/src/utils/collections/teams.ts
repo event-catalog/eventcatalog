@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { getAdrs } from './adrs';
 import { getProposals } from './proposals';
+import { isArchivedVersion } from './util';
 
 export type Team = CollectionEntry<'teams'>;
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -38,7 +39,7 @@ export const getTeams = async (): Promise<Team[]> => {
 
   const addToIndex = (items: CollectionEntry<CollectionTypes>[]) => {
     for (const item of items) {
-      if (item.data.owners) {
+      if (item.data.owners && !isArchivedVersion(item.filePath)) {
         for (const owner of item.data.owners) {
           if (!ownershipMap.has(owner.id)) {
             ownershipMap.set(owner.id, []);

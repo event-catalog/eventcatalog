@@ -2,6 +2,7 @@ import type { CollectionTypes } from '@types';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import path from 'node:path';
 import { coerce, rcompare } from 'semver';
+import { isArchivedVersion } from './util';
 
 export type ChangeLog = CollectionEntry<'changelogs'>;
 
@@ -23,7 +24,7 @@ export const getChangeLogs = async (item: CollectionEntry<CollectionTypes>): Pro
 
   const hydratedLogs = logs.map((log) => {
     // Check if there is a version in the url
-    const isVersioned = log.id.includes('versioned');
+    const isVersioned = isArchivedVersion(log.filePath);
 
     const parts = log.filePath!.split('/');
     // hack to get the version of the id (url)

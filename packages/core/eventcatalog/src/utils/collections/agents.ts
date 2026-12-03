@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import type { CollectionMessageTypes } from '@types';
-import { createVersionedMap, findInMap, versionMatches } from '@utils/collections/util';
+import { createVersionedMap, findInMap, versionMatches, isArchivedVersion } from '@utils/collections/util';
 import { getChannels } from './channels';
 
 export type Agent = CollectionEntry<'agents'>;
@@ -38,7 +38,7 @@ export const getAgents = async ({ getAllVersions = true, returnBody = false }: P
   const flowMap = createVersionedMap(allFlows);
 
   const targetAgents = allAgents.filter((agent) => {
-    if (!getAllVersions && agent.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(agent.filePath)) return false;
     return true;
   });
 
