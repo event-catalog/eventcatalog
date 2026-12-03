@@ -1,5 +1,12 @@
 # @eventcatalog/core
 
+## 5.21.1
+
+### Patch Changes
+
+- 371c736: fix(core): a resource is treated as an older version only when it is inside a `versioned` folder. A current resource in a folder whose name contains "versioned", such as `services/unversioned-api/`, was left out of resource lists, ownership and diagrams.
+- 371c736: fix(core): count only the current version of the resources a team or user owns. The teams and users directory listed and counted every archived version of each owned resource.
+
 ## 5.21.0
 
 ### Minor Changes

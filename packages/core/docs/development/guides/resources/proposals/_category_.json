@@ -1,0 +1,11 @@
+{
+  "label": "Proposals",
+  "position": 9.5,
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "generated-index",
+    "slug": "/resources/proposals",
+    "description": "Guides to document proposals for changes to your architecture in EventCatalog."
+  }
+}
