@@ -1,4 +1,5 @@
 import type { CollectionEntry } from 'astro:content';
+import { isCurrentVersion } from './util';
 
 // What a team or user owns, as shown on their Owned Resources page, their sidebar and the
 // counts on their overview page. Reads the owned* fields that getTeams and getUsers attach.
@@ -28,8 +29,6 @@ const OWNED_GROUPS: Array<{ collection: OwnedResourceCollection; key: string }> 
   { collection: 'adrs', key: 'ownedAdrs' },
   { collection: 'proposals', key: 'ownedProposals' },
 ];
-
-const isCurrentVersion = (entry: { filePath?: string }) => !entry.filePath?.includes('versioned');
 
 /**
  * The current version of every resource a team or user (from getTeams / getUsers) owns, grouped

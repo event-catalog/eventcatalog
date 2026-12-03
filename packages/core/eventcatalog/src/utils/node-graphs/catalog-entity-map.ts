@@ -2,7 +2,8 @@ import { getCollection } from 'astro:content';
 import { getEntities, type Entity } from '@utils/collections/entities';
 import { createVersionedMap, satisfies } from '@utils/collections/util';
 import { generateIdForNode } from './utils/utils';
-import { createLaneIndex, isLatest, toLane, type Lane, type StepLanes } from './flow-lanes';
+import { createLaneIndex, toLane, type Lane, type StepLanes } from './flow-lanes';
+import { isCurrentVersion } from '@utils/collections/util';
 import {
   ENTITY_TARGET_HANDLE_ID,
   createEntityReferenceEdges,
@@ -54,9 +55,9 @@ export const getNodesAndEdges = async () => {
   ]);
   const entityMap = createVersionedMap(allEntities as Entity[]);
   const laneIndex = createLaneIndex({ domains, systems, teams, users });
-  const latestDomains = domains.filter(isLatest);
-  const latestSystems = systems.filter(isLatest);
-  const latestServices = services.filter(isLatest);
+  const latestDomains = domains.filter(isCurrentVersion);
+  const latestSystems = systems.filter(isCurrentVersion);
+  const latestServices = services.filter(isCurrentVersion);
 
   const lanesForEntity = (entity: Entity): StepLanes => {
     const owningDomains = latestDomains.filter((domain) => listsEntity(domain, entity));

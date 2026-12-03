@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { hydrateServices } from '@utils/collections/hydrate-services';
-import { createVersionedMap, findInMap } from './util';
+import { createVersionedMap, findInMap, isArchivedVersion } from './util';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type System = CollectionEntry<'systems'>;
@@ -42,7 +42,7 @@ export const getSystems = async ({ getAllVersions = true, enrichServices = false
 
   // Filter systems
   const targetSystems = allSystems.filter((system) => {
-    if (!getAllVersions && system.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(system.filePath)) return false;
     return true;
   });
 

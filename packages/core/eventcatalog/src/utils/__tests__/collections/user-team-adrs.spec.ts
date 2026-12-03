@@ -106,6 +106,14 @@ const archivedTeamService = {
   data: { id: 'Orders', version: '1.0.0', owners: [{ id: 'platform' }] },
 };
 
+// A current service whose folder name contains "versioned" (not an older version)
+const teamServiceInUnversionedFolder = {
+  id: 'services/unversioned-api/index.mdx',
+  collection: 'services',
+  filePath: 'services/unversioned-api/index.mdx',
+  data: { id: 'UnversionedApi', version: '1.0.0', owners: [{ id: 'platform' }] },
+};
+
 vi.mock('astro:content', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('astro:content')>()),
@@ -122,7 +130,7 @@ vi.mock('astro:content', async (importOriginal) => {
         case 'proposals':
           return Promise.resolve([userOwnedProposal, teamOwnedProposal]);
         case 'services':
-          return Promise.resolve([currentTeamService, archivedTeamService]);
+          return Promise.resolve([currentTeamService, archivedTeamService, teamServiceInUnversionedFolder]);
         default:
           return Promise.resolve([]);
       }
@@ -170,12 +178,14 @@ describe('user and team system ownership', () => {
 });
 
 describe('user and team ownership across versions', () => {
+  const toIdAndVersion = (service: any) => `${service.data.id}@${service.data.version}`;
+
   it('lists only the current version of the services a team owns', async () => {
     const { getTeams } = await import('../../collections/teams');
 
     const teams = await getTeams();
 
-    expect((teams[0].data as any).ownedServices.map((service: any) => service.data.version)).toEqual(['2.0.0']);
+    expect((teams[0].data as any).ownedServices.map(toIdAndVersion)).toEqual(['Orders@2.0.0', 'UnversionedApi@1.0.0']);
   });
 
   it('lists only the current version of the services a user owns through their teams', async () => {
@@ -183,7 +193,7 @@ describe('user and team ownership across versions', () => {
 
     const users = await getUsers();
 
-    expect((users[0].data as any).ownedServices.map((service: any) => service.data.version)).toEqual(['2.0.0']);
+    expect((users[0].data as any).ownedServices.map(toIdAndVersion)).toEqual(['Orders@2.0.0', 'UnversionedApi@1.0.0']);
   });
 });
 

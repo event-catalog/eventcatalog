@@ -1,6 +1,12 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { CollectionTypes, CollectionUserTypes } from '@types';
-import { collectionToResourceMap, createVersionedMap, findInMap, versionMatches } from '@utils/collections/util';
+import {
+  collectionToResourceMap,
+  createVersionedMap,
+  findInMap,
+  versionMatches,
+  isArchivedVersion,
+} from '@utils/collections/util';
 export {
   ADR_STATUS,
   adrStatusBadgeColor,
@@ -39,7 +45,7 @@ export const getAdrs = async ({ getAllVersions = true, returnBody = false }: Pro
   const adrMap = createVersionedMap(allAdrs);
 
   const targetAdrs = allAdrs.filter((adr) => {
-    if (!getAllVersions && adr.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(adr.filePath)) return false;
     return true;
   });
 

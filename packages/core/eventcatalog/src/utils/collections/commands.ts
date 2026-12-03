@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap } from './util';
+import { createVersionedMap, isArchivedVersion } from './util';
 import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -51,7 +51,7 @@ export const getCommands = async ({ getAllVersions = true, hydrateServices = tru
 
   // 3. Filter commands
   const targetCommands = allCommands.filter((command) => {
-    if (!getAllVersions && command.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(command.filePath)) return false;
     return true;
   });
 

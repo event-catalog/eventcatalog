@@ -10,6 +10,7 @@ import { getQueries } from './queries';
 import { hasResources, type RelatedResources, type ResourceOwner, type ResourceOwnerCollection } from './resources';
 import { getServices } from './services';
 import { getSystems } from './systems';
+import { isCurrentVersion } from './util';
 
 // Loads the owners of Resources pages (domains, systems, services, flows, channels and messages)
 // with the resources that point at them attached. Shared by the Resources pages, the sidebar's
@@ -52,8 +53,6 @@ const once = <T>(load: () => Promise<T>) => {
   let loaded: Promise<T> | undefined;
   return () => (loaded ??= load());
 };
-
-const isCurrentVersion = (entry: { filePath?: string }) => !entry.filePath?.includes('versioned');
 
 // Owners come from their own collection's loader, so an owner of a type is that collection's entry.
 const asEntry = <C extends CollectionKey>(owner: ResourceOwner) => owner as unknown as CollectionEntry<C>;

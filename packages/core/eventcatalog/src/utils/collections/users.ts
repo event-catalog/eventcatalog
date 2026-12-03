@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { getAdrs } from './adrs';
 import { getProposals } from './proposals';
+import { isArchivedVersion } from './util';
 
 export type User = CollectionEntry<'users'>;
 
@@ -56,7 +57,7 @@ export const getUsers = async (): Promise<User[]> => {
 
   const addToIndex = (items: CollectionEntry<CollectionTypes>[]) => {
     for (const item of items) {
-      if (item.data.owners && !item.filePath?.includes('versioned')) {
+      if (item.data.owners && !isArchivedVersion(item.filePath)) {
         for (const owner of item.data.owners) {
           if (!ownershipMap.has(owner.id)) {
             ownershipMap.set(owner.id, []);

@@ -3,7 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import path from 'path';
 import type { CollectionMessageTypes } from '@types';
 import type { Agent, Service } from './types';
-import { createVersionedMap, findInMap, processSpecifications } from '@utils/collections/util';
+import { createVersionedMap, findInMap, processSpecifications, isArchivedVersion } from '@utils/collections/util';
 import { hydrateAgents, hydrateServices } from '@utils/collections/hydrate-services';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
@@ -80,7 +80,7 @@ export const getDomains = async ({
   // 3. Filter the domains we actually want to process/return
   const targetDomains = allDomains.filter((domain: Domain) => {
     // Handle version filtering
-    if (!getAllVersions && domain.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(domain.filePath)) return false;
     return true;
   });
 

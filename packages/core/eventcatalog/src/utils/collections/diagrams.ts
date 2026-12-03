@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap } from '@utils/collections/util';
+import { createVersionedMap, isArchivedVersion } from '@utils/collections/util';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type Diagram = CollectionEntry<'diagrams'>;
@@ -26,7 +26,7 @@ export const getDiagrams = async ({ getAllVersions = true }: Props = {}): Promis
 
   // Filter diagrams
   const targetDiagrams = allDiagrams.filter((diagram) => {
-    if (!getAllVersions && diagram.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(diagram.filePath)) return false;
     return true;
   });
 

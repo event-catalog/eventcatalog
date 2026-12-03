@@ -10,6 +10,7 @@ import {
   getSpecificationCodeLanguage,
   processSpecifications,
   versionMatches,
+  isCurrentVersion,
 } from '@utils/collections/util';
 import {
   getDomains,
@@ -259,7 +260,7 @@ async function findSimilarResources(collection: string, id: string) {
   const sameId = entries.filter((entry) => entry.data.id === id);
   const seen = new Set<string>();
   const similar = entries.filter((entry) => {
-    if (!isLatestVersion(entry) || seen.has(entry.data.id)) return false;
+    if (!isCurrentVersion(entry) || seen.has(entry.data.id)) return false;
     const entryId = normaliseId(entry.data.id);
     const name = entry.data.name ?? '';
     const isSimilar =
@@ -353,8 +354,6 @@ type MessageEntry = { collection: string; data: { id: string; version: string } 
 const MESSAGING_COLLECTIONS = ['services', 'agents', 'domains'] as const;
 
 /** Old versions live in a versioned folder: what they send and receive is history, not the catalog today */
-const isLatestVersion = (entry: { filePath?: string }) => !entry.filePath?.includes('versioned');
-
 /**
  * Whether a sends/receives pointer points at this version of a message, as on the message's pages: one without a
  * version (or "latest") points at the latest version only; others match exactly, by semver range or by x-pattern (1.x)
@@ -375,7 +374,7 @@ const getResourcesThat = async (direction: 'sends' | 'receives', message: Messag
 
   return collections
     .flat()
-    .filter(isLatestVersion)
+    .filter(isCurrentVersion)
     .filter((resource) =>
       ((resource.data as any)[direction] || []).some((pointer: MessagePointer) =>
         pointsAtMessage(pointer, message, latestVersion)

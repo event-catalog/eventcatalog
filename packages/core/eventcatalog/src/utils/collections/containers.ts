@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap, satisfies } from './util';
+import { createVersionedMap, satisfies, isArchivedVersion } from './util';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type Entity = CollectionEntry<'containers'>;
@@ -33,7 +33,7 @@ export const getContainers = async ({ getAllVersions = true }: Props = {}): Prom
 
   // 3. Filter containers
   const targetContainers = allContainers.filter((container) => {
-    if (!getAllVersions && container.filePath?.includes('versioned')) return false;
+    if (!getAllVersions && isArchivedVersion(container.filePath)) return false;
     return true;
   });
 

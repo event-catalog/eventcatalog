@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
 import { isLastUpdatedEnabled } from '@utils/feature';
 import { getLastUpdated, getResourceFileLastUpdated, getSchemasLastUpdated, type LastUpdatedEntry } from '@utils/last-updated';
-import { PAGE_SEGMENT_BY_SPECIFICATION_TYPE, processSpecifications } from '@utils/collections/util';
+import { PAGE_SEGMENT_BY_SPECIFICATION_TYPE, processSpecifications, isCurrentVersion } from '@utils/collections/util';
 import { buildUrl } from '@utils/url-builder';
 
 /** The resources the dashboard shows, by collection */
@@ -52,8 +52,6 @@ export type DashboardData = {
 const MESSAGE_COLLECTIONS = ['events', 'commands', 'queries'] as const;
 
 // The latest version of a resource (older versions live in a `versioned` folder)
-const isCurrent = (entry: DashboardEntry) => !entry.filePath?.includes('versioned');
-
 /**
  * Everything the homepage dashboard shows, from the catalog's collections: counts, and what changed recently.
  */
@@ -89,7 +87,7 @@ export const buildDashboard = ({
   });
 
   const current = Object.fromEntries(
-    Object.entries(collections).map(([collection, entries]) => [collection, entries.filter(isCurrent)])
+    Object.entries(collections).map(([collection, entries]) => [collection, entries.filter(isCurrentVersion)])
   ) as Record<DashboardCollection, DashboardEntry[]>;
   const messages = MESSAGE_COLLECTIONS.flatMap((collection) => current[collection]);
   const all = (Object.keys(current) as DashboardCollection[]).flatMap((collection) =>
@@ -145,8 +143,8 @@ export const buildDashboard = ({
       flows: current.flows.length,
       messages: messages.length,
       schemas: withSchema,
-      teams: teams.filter(isCurrent).length,
-      users: users.filter(isCurrent).length,
+      teams: teams.filter(isCurrentVersion).length,
+      users: users.filter(isCurrentVersion).length,
     },
     recentlyUpdated,
   };
