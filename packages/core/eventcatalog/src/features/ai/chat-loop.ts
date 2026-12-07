@@ -77,7 +77,10 @@ export type ChatAnswerOptions = Omit<StreamTextOptions, 'prompt' | 'messages' | 
   maxSteps: number;
   /** Suggest questions to ask next once it has answered (default true) */
   followUps?: boolean;
-  /** Send how the answer was made (model calls, tokens) as the message's metadata, e.g. for the evals */
+  /**
+   * Send how the answer was made (model calls, tokens) as the message's metadata, and why a tool call failed instead of
+   * "An error occurred.", e.g. for the evals. Only for development: errors can say more than a user should see.
+   */
   includeStats?: boolean;
 };
 
@@ -89,6 +92,11 @@ export type ChatAnswerStats = {
   steps: number;
   /** Whether the last call wrote nothing, so it asked once more without tools */
   fallback: boolean;
+  /**
+   * Input tokens of the first model call: the instructions, every tool's definition and the conversation so far. Every
+   * later call sends them again, so this is what each extra model call costs before any tool output.
+   */
+  firstCallInputTokens: number;
   /** Tokens for everything, follow-up questions included */
   usage: {
     inputTokens: number;
@@ -171,7 +179,15 @@ export const streamChatAnswer = ({ maxSteps, tools, followUps = true, includeSta
         prepareStep: prepareLastStep(maxSteps),
       } as StreamTextOptions);
 
-      await pipe(toUIMessageStream({ stream: result.stream, tools, sendFinish: false }), writer);
+      await pipe(
+        toUIMessageStream({
+          stream: result.stream,
+          tools,
+          sendFinish: false,
+          ...(includeStats && { onError: (error) => (error instanceof Error ? error.message : String(error)) }),
+        }),
+        writer
+      );
 
       // When the request failed, the error is already in the stream
       const steps = await Promise.resolve(result.steps).catch(() => undefined);
@@ -185,6 +201,7 @@ export const streamChatAnswer = ({ maxSteps, tools, followUps = true, includeSta
         model: typeof options.model === 'string' ? options.model : `${options.model.provider}/${options.model.modelId}`,
         steps: steps.length,
         fallback: false,
+        firstCallInputTokens: steps[0]?.usage?.inputTokens ?? 0,
         usage: addUsage(NO_USAGE, await Promise.resolve(result.totalUsage).catch(() => undefined)),
       };
 

@@ -228,8 +228,8 @@ export const architectureDiagramDetailSchema = z
  * Find a catalog entry by id and version. When no version (or 'latest') is given, the latest version is returned.
  */
 async function findEntry(collection: string, id: string, version?: string): Promise<any | undefined> {
-  const entries = await getCollection(collection as any);
-  return getItemsFromCollectionByIdAndSemverOrLatest(entries as any[], id, version)[0];
+  const entries = (await getCollection(collection as any)) as any[];
+  return getItemsFromCollectionByIdAndSemverOrLatest(entries, resolveId(entries, id), version)[0];
 }
 
 const describeVersion = (version?: string) => version ?? 'latest';
@@ -247,6 +247,32 @@ const acronym = (value: string) =>
     .map((word) => word[0])
     .join('')
     .toLowerCase();
+
+/**
+ * The id of the resource an id that isn't in a collection clearly means: models write ids from names ("OrderConfirmed" or
+ * "Order Confirmed" for order-confirmed, "OMS" for order-management-system). Only when exactly one resource matches, so
+ * a call that would have failed and been tried again gets its answer; otherwise the id as given (see notFound).
+ */
+function resolveId(entries: any[], id: string) {
+  if (entries.some((entry) => entry.data.id === id)) return id;
+  const query = normaliseId(id);
+  if (query.length < 2) return id;
+
+  const matches = new Set<string>();
+  for (const entry of entries) {
+    if (!isCurrentVersion(entry)) continue;
+    const name = entry.data.name ?? '';
+    if (
+      normaliseId(entry.data.id) === query ||
+      normaliseId(name) === query ||
+      acronym(entry.data.id) === query ||
+      acronym(name) === query
+    ) {
+      matches.add(entry.data.id);
+    }
+  }
+  return matches.size === 1 ? [...matches][0] : id;
+}
 
 /**
  * What the model may have meant by an id that isn't in a collection: the versions there are of that id, or resources whose
@@ -280,6 +306,17 @@ async function findSimilarResources(collection: string, id: string) {
   }));
 }
 
+/**
+ * Says so when a tool found a resource from an id that isn't its id (see resolveId): otherwise a model can go on to link
+ * the resource with the id it gave, which opens nothing.
+ */
+const realIdNote = (givenId: string | undefined, entry: any): { note?: string } =>
+  givenId === undefined || givenId === entry.data.id
+    ? {}
+    : {
+        note: `No resource has the id "${givenId}": this is "${entry.data.id}". Use "${entry.data.id}" in links and other calls.`,
+      };
+
 /** A not-found error with the resources the model may have meant, so it retries with the right id rather than guessing */
 async function notFound(error: string, collection: string, id: string) {
   const didYouMean = await findSimilarResources(collection, id);
@@ -287,39 +324,105 @@ async function notFound(error: string, collection: string, id: string) {
 }
 
 /**
- * Get resources from a collection with optional pagination and search
+ * How well a resource matches a search: 0 when the search is its id or name (however it's written, or as an acronym),
+ * 1 when its id or name contains it, 2 when only its summary does, and undefined when it doesn't match.
  */
-export async function getResources(params: { collection: string; cursor?: string; search?: string }) {
-  const resources = await getCollection(params.collection as any);
-  let allResults = resources.map((resource: any) => ({
-    id: resource.data.id,
-    version: resource.data.version,
-    name: resource.data.name,
-    summary: resource.data.summary,
+function searchRank(resource: { id?: string; name?: string; summary?: string }, search: string) {
+  const term = search.toLowerCase().trim();
+  const query = normaliseId(term);
+  const id = resource.id ?? '';
+  const name = resource.name ?? '';
+
+  if (query.length >= 2) {
+    if (normaliseId(id) === query || normaliseId(name) === query || acronym(id) === query || acronym(name) === query) return 0;
+    if (normaliseId(id).includes(query) || normaliseId(name).includes(query)) return 1;
+  }
+  if (id.toLowerCase().includes(term) || name.toLowerCase().includes(term)) return 1;
+  if (resource.summary?.toLowerCase().includes(term)) return 2;
+  return undefined;
+}
+
+/**
+ * A page of resources from catalog entries, optionally only those that match a search (best matches first).
+ * Each resource says which collection it is in when the entries come from more than one.
+ */
+export function listResources(entries: any[], params: { search?: string; cursor?: string; withCollection?: boolean }) {
+  let resources = entries.map((entry: any) => ({
+    id: entry.data.id as string,
+    version: entry.data.version as string,
+    name: entry.data.name as string,
+    summary: entry.data.summary as string,
+    ...(params.withCollection ? { collection: entry.collection as string } : {}),
   }));
 
-  // Apply search filter if provided
-  if (params.search) {
-    const searchTerm = params.search.toLowerCase().trim();
-    allResults = allResults.filter(
-      (resource) =>
-        resource.id?.toLowerCase().includes(searchTerm) ||
-        resource.name?.toLowerCase().includes(searchTerm) ||
-        resource.summary?.toLowerCase().includes(searchTerm)
-    );
+  const search = params.search?.trim();
+  if (search) {
+    resources = resources
+      .map((resource) => ({ resource, rank: searchRank(resource, search) }))
+      .filter((match): match is { resource: (typeof resources)[number]; rank: number } => match.rank !== undefined)
+      .sort((a, b) => a.rank - b.rank)
+      .map((match) => match.resource);
   }
 
-  const paginatedResult = paginate(allResults, params.cursor);
+  const page = paginate(resources, params.cursor);
+  if ('error' in page) return page;
 
-  if ('error' in paginatedResult) {
-    return paginatedResult;
+  return { resources: page.items, nextCursor: page.nextCursor, totalCount: page.totalCount };
+}
+
+export const SEARCH_OR_COLLECTION_NEEDED = {
+  error: 'Give a collection to list, a search term to search every collection, or both.',
+};
+
+/**
+ * List the resources in a collection, or search for resources: in one collection, or in every collection when none is given
+ */
+export async function getResources(params: { collection?: string; cursor?: string; search?: string }) {
+  if (!params.collection && !params.search?.trim()) return SEARCH_OR_COLLECTION_NEEDED;
+
+  const entries = params.collection
+    ? ((await getCollection(params.collection as any)) as any[])
+    : (
+        await Promise.all(
+          collectionSchema.options.map((collection) => getCollection(collection as any).catch(() => []) as Promise<any[]>)
+        )
+      ).flat();
+
+  return listResources(entries, { search: params.search, cursor: params.cursor, withCollection: !params.collection });
+}
+
+/** The current version of every resource, by id. An id that two collections use with different versions has none. */
+async function currentVersionsById() {
+  const collections = await Promise.all(
+    collectionSchema.options.map((collection) => getCollection(collection as any).catch(() => []) as Promise<any[]>)
+  );
+  const versions = new Map<string, string | undefined>();
+  for (const entry of collections.flat()) {
+    if (!entry?.data?.id || !entry.data.version || !isCurrentVersion(entry)) continue;
+    const known = versions.has(entry.data.id) && versions.get(entry.data.id) !== entry.data.version;
+    versions.set(entry.data.id, known ? undefined : entry.data.version);
   }
+  return versions;
+}
 
-  return {
-    resources: paginatedResult.items,
-    nextCursor: paginatedResult.nextCursor,
-    totalCount: paginatedResult.totalCount,
-  };
+/**
+ * Frontmatter points at other resources as { id, version }, and the version is "latest" when the author left it out.
+ * "latest" isn't a version a link can use, so each of those gets the resource's real version, or none when it isn't known.
+ */
+function withRealVersions(value: any, versions: Map<string, string | undefined>): any {
+  if (Array.isArray(value)) return value.map((item) => withRealVersions(item, versions));
+  if (!value || typeof value !== 'object' || value instanceof Date) return value;
+
+  const result: Record<string, any> = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (key === 'version' && child === 'latest' && typeof value.id === 'string') {
+      const version = versions.get(value.id);
+      if (version) result.version = version;
+      continue;
+    }
+    result[key] = withRealVersions(child, versions);
+  }
+  return result;
 }
 
 /**
@@ -338,10 +441,11 @@ export async function getResource(params: { collection: string; id: string; vers
   }
 
   return {
+    ...realIdNote(params.id, resource),
     id: resource.data.id,
     version: resource.data.version,
     collection: params.collection,
-    data: resource.data,
+    data: withRealVersions(resource.data, await currentVersionsById()),
     body: resource.body,
   };
 }
@@ -489,7 +593,12 @@ export async function getMessagesProducedOrConsumedByResource(params: {
     return [...found.values()];
   };
 
-  return { resource: summary, sends: collect('sends'), receives: collect('receives') };
+  return {
+    ...realIdNote(params.resourceId, resource),
+    resource: summary,
+    sends: collect('sends'),
+    receives: collect('receives'),
+  };
 }
 
 /**
@@ -511,7 +620,7 @@ export async function getSchemaForResource(params: { resourceId: string; resourc
     const schemas = schemaEntries.filter(
       (schema) =>
         schema.data.message.collectionName === params.resourceCollection &&
-        schema.data.message.id === params.resourceId &&
+        schema.data.message.id === resource.data.id &&
         schema.data.message.version === resource.data.version
     );
 
@@ -617,8 +726,9 @@ export async function getProducersOfMessage(params: { messageId: string; message
   const producers = await getResourcesThat('sends', message);
 
   return {
+    ...realIdNote(params.messageId, message),
     message: {
-      id: params.messageId,
+      id: message.data.id,
       version: message.data.version,
       collection: params.messageCollection,
     },
@@ -689,8 +799,9 @@ export async function getConsumersOfMessage(params: { messageId: string; message
   const consumers = await getResourcesThat('receives', message);
 
   return {
+    ...realIdNote(params.messageId, message),
     message: {
-      id: params.messageId,
+      id: message.data.id,
       version: message.data.version,
       collection: params.messageCollection,
     },
@@ -740,11 +851,12 @@ export async function analyzeChangeImpact(params: { messageId: string; messageVe
   });
 
   return {
+    ...realIdNote(params.messageId, message),
     message: {
-      id: params.messageId,
+      id: message.data.id,
       version: messageVersion,
       collection: params.messageCollection,
-      name: (message.data as any).name || params.messageId,
+      name: (message.data as any).name || message.data.id,
     },
     impact: {
       producerCount: producers.length,
@@ -790,14 +902,15 @@ export async function explainBusinessFlow(params: { flowId: string; flowVersion?
   const [services, agents] = await Promise.all([getCollection('services'), getCollection('agents')]);
   const relatedServices = services.filter((service) => {
     const flows = (service.data as any).flows || [];
-    return flows.some((f: any) => f.id === params.flowId);
+    return flows.some((f: any) => f.id === flow.data.id);
   });
   const relatedAgents = agents.filter((agent) => {
     const flows = (agent.data as any).flows || [];
-    return flows.some((f: any) => f.id === params.flowId);
+    return flows.some((f: any) => f.id === flow.data.id);
   });
 
   return {
+    ...realIdNote(params.flowId, flow),
     flow: {
       id: (flow.data as any).id,
       version: (flow.data as any).version,
@@ -938,39 +1051,49 @@ export async function findMessageBySchemaId(params: {
 }) {
   const collectionsToSearch = params.collection ? [params.collection] : (['events', 'commands', 'queries'] as const);
 
-  for (const collectionName of collectionsToSearch) {
-    const collection = await getCollection(collectionName);
-    const matches = getItemsFromCollectionByIdAndSemverOrLatest(collection, params.messageId, params.messageVersion);
-    const resource = matches[0];
-    if (resource) {
-      const [producers, consumers] = await Promise.all([
-        getResourcesThat('sends', resource),
-        getResourcesThat('receives', resource),
-      ]);
+  const collections = await Promise.all(
+    collectionsToSearch.map(async (name) => ({ name, entries: (await getCollection(name)) as any[] }))
+  );
 
-      return {
-        resource: {
-          id: (resource.data as any).id,
-          version: (resource.data as any).version,
-          name: (resource.data as any).name,
-          collection: collectionName,
-          summary: (resource.data as any).summary,
-          owners: (resource.data as any).owners || [],
-        },
-        producers: producers.map((s) => ({
-          id: (s.data as any).id,
-          version: (s.data as any).version,
-          name: (s.data as any).name || (s.data as any).id,
-          collection: s.collection,
-        })),
-        consumers: consumers.map((s) => ({
-          id: (s.data as any).id,
-          version: (s.data as any).version,
-          name: (s.data as any).name || (s.data as any).id,
-          collection: s.collection,
-        })),
-      };
+  // A message with exactly this id comes first, in any of the collections: only when there is none is the id read as a
+  // name or acronym (see resolveId), or an event the id happens to describe would be returned in place of the command
+  const find = (id: (entries: any[]) => string) => {
+    for (const { name, entries } of collections) {
+      const resource = getItemsFromCollectionByIdAndSemverOrLatest(entries, id(entries), params.messageVersion)[0];
+      if (resource) return { resource, collectionName: name };
     }
+  };
+  const found = find(() => params.messageId) ?? find((entries) => resolveId(entries, params.messageId));
+
+  if (found) {
+    const { resource, collectionName } = found;
+    const [producers, consumers] = await Promise.all([
+      getResourcesThat('sends', resource),
+      getResourcesThat('receives', resource),
+    ]);
+
+    return {
+      resource: {
+        id: (resource.data as any).id,
+        version: (resource.data as any).version,
+        name: (resource.data as any).name,
+        collection: collectionName,
+        summary: (resource.data as any).summary,
+        owners: (resource.data as any).owners || [],
+      },
+      producers: producers.map((s) => ({
+        id: (s.data as any).id,
+        version: (s.data as any).version,
+        name: (s.data as any).name || (s.data as any).id,
+        collection: s.collection,
+      })),
+      consumers: consumers.map((s) => ({
+        id: (s.data as any).id,
+        version: (s.data as any).version,
+        name: (s.data as any).name || (s.data as any).id,
+        collection: s.collection,
+      })),
+    };
   }
 
   return {
@@ -1049,7 +1172,7 @@ export async function explainUbiquitousLanguageTerms(params: {
   const domains = await getDomains({ getAllVersions: true });
 
   // Use the existing utility to find the domain by id and version (or latest)
-  const matches = getItemsFromCollectionByIdAndSemverOrLatest(domains, params.domainId, params.domainVersion);
+  const matches = getItemsFromCollectionByIdAndSemverOrLatest(domains, resolveId(domains, params.domainId), params.domainVersion);
   const domain = matches[0];
 
   if (!domain) {
@@ -1061,16 +1184,12 @@ export async function explainUbiquitousLanguageTerms(params: {
   // Get ubiquitous language including subdomains
   const ubiquitousLanguageData = await getUbiquitousLanguageWithSubdomains(domain as any);
   const { domain: domainUL, subdomains, duplicateTerms } = ubiquitousLanguageData;
-  const domainName = (domain.data as any).name || params.domainId;
+  const domainName = (domain.data as any).name || domain.data.id;
 
   // Extract terms from domain's ubiquitous language
   const domainTerms = (domainUL?.data?.dictionary || [])
     .map((term: any) =>
-      toUbiquitousLanguageTermResult(
-        term,
-        { id: params.domainId!, name: domainName },
-        duplicateTerms.has(term.name.toLowerCase())
-      )
+      toUbiquitousLanguageTermResult(term, { id: domain.data.id, name: domainName }, duplicateTerms.has(term.name.toLowerCase()))
     )
     .filter(matchesSearch);
 
@@ -1082,7 +1201,7 @@ export async function explainUbiquitousLanguageTerms(params: {
           term,
           { id: (subdomain.data as any).id, name: (subdomain.data as any).name || (subdomain.data as any).id },
           duplicateTerms.has(term.name.toLowerCase()),
-          params.domainId
+          domain.data.id
         )
       )
     )
@@ -1092,7 +1211,7 @@ export async function explainUbiquitousLanguageTerms(params: {
 
   if (allTerms.length === 0) {
     return {
-      domainId: params.domainId,
+      domainId: domain.data.id,
       domainVersion: (domain.data as any).version,
       domainName,
       message: search
@@ -1104,7 +1223,9 @@ export async function explainUbiquitousLanguageTerms(params: {
   }
 
   return {
-    domainId: params.domainId,
+    // A property rather than a spread, which would lose the other results' optional properties from this function's type
+    note: realIdNote(params.domainId, domain).note,
+    domainId: domain.data.id,
     domainVersion: (domain.data as any).version,
     domainName,
     terms: allTerms,
@@ -1139,7 +1260,7 @@ export async function getDataProductInputs(params: { dataProductId: string; data
 
   if (inputPointers.length === 0) {
     return {
-      dataProductId: params.dataProductId,
+      dataProductId: dataProduct.data.id,
       dataProductVersion: dataProduct.data.version,
       message: 'No inputs found for this data product',
       inputs: [],
@@ -1176,9 +1297,10 @@ export async function getDataProductInputs(params: { dataProductId: string; data
     .filter(Boolean);
 
   return {
-    dataProductId: params.dataProductId,
+    ...realIdNote(params.dataProductId, dataProduct),
+    dataProductId: dataProduct.data.id,
     dataProductVersion: dataProduct.data.version,
-    dataProductName: (dataProduct.data as any).name || params.dataProductId,
+    dataProductName: (dataProduct.data as any).name || dataProduct.data.id,
     inputs: hydratedInputs,
     totalCount: hydratedInputs.length,
   };
@@ -1203,7 +1325,7 @@ export async function getDataProductOutputs(params: { dataProductId: string; dat
 
   if (outputPointers.length === 0) {
     return {
-      dataProductId: params.dataProductId,
+      dataProductId: dataProduct.data.id,
       dataProductVersion: dataProduct.data.version,
       message: 'No outputs found for this data product',
       outputs: [],
@@ -1262,9 +1384,10 @@ export async function getDataProductOutputs(params: { dataProductId: string; dat
     .filter(Boolean);
 
   return {
-    dataProductId: params.dataProductId,
+    ...realIdNote(params.dataProductId, dataProduct),
+    dataProductId: dataProduct.data.id,
     dataProductVersion: dataProduct.data.version,
-    dataProductName: (dataProduct.data as any).name || params.dataProductId,
+    dataProductName: (dataProduct.data as any).name || dataProduct.data.id,
     outputs: hydratedOutputs,
     totalCount: hydratedOutputs.length,
   };
@@ -1336,7 +1459,7 @@ export async function getArchitectureDiagramAsMermaid(params: {
   resourceCollection: string;
   detail?: ArchitectureDiagramDetail;
 }) {
-  const { resourceId, resourceCollection, detail = 'full' } = params;
+  const { resourceCollection, detail = 'full' } = params;
 
   // Validate the collection is supported for visualisation
   if (!isArchitectureDiagramCollection(resourceCollection)) {
@@ -1345,14 +1468,15 @@ export async function getArchitectureDiagramAsMermaid(params: {
     };
   }
 
-  const resource = await findEntry(resourceCollection, resourceId, params.resourceVersion);
+  const resource = await findEntry(resourceCollection, params.resourceId, params.resourceVersion);
   if (!resource) {
     return notFound(
-      `Resource not found: ${resourceId} (${describeVersion(params.resourceVersion)}) in ${resourceCollection}`,
+      `Resource not found: ${params.resourceId} (${describeVersion(params.resourceVersion)}) in ${resourceCollection}`,
       resourceCollection,
-      resourceId
+      params.resourceId
     );
   }
+  const resourceId: string = resource.data.id;
   const resourceVersion: string = resource.data.version;
 
   try {
@@ -1376,6 +1500,7 @@ export async function getArchitectureDiagramAsMermaid(params: {
     });
 
     return {
+      ...realIdNote(params.resourceId, resource),
       resourceId,
       resourceVersion,
       resourceCollection,
@@ -1426,6 +1551,9 @@ const getDocsSearchIndex = async (): Promise<DocsSearchIndex> => {
   return cachedDocsSearchIndex;
 };
 
+/** The link to a custom documentation page: models can't work it out from the page's id (docs/operations/runbook) */
+const customDocLink = (docId: string) => `/docs/custom/${docId.replace('docs/', '')}`;
+
 /**
  * List custom documentation pages (metadata only, no page content)
  */
@@ -1433,6 +1561,7 @@ export async function getCustomDocs(params: { cursor?: string; search?: string }
   const docs = await getCollection('customPages');
   let allResults = docs.map((doc: any) => ({
     id: doc.id,
+    link: customDocLink(doc.id),
     title: doc.data.title,
     summary: doc.data.summary,
     ...(doc.data.slug && { slug: doc.data.slug }),
@@ -1473,7 +1602,11 @@ export async function searchCustomDocs(params: { query: string; limit?: number }
   }
 
   const index = await getDocsSearchIndex();
-  const results = index.search(query, { limit: params.limit });
+  // Without the score: results are already in order, and the number means nothing to a model
+  const results = index.search(query, { limit: params.limit }).map(({ score, ...hit }) => ({
+    ...hit,
+    link: customDocLink(hit.docId),
+  }));
 
   return { results, totalCount: results.length };
 }
@@ -1493,6 +1626,7 @@ export async function getCustomDoc(params: { id: string; section?: string }) {
   const { title, summary, slug, owners } = doc.data;
   const metadata = {
     id: doc.id,
+    link: customDocLink(doc.id),
     title,
     summary,
     ...(slug && { slug }),
@@ -1526,7 +1660,7 @@ export async function getCustomDoc(params: { id: string; section?: string }) {
 
 export const toolDescriptions = {
   getResources:
-    'Use this tool to list the resources in a collection of EventCatalog (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams, ADRs or proposals). Supports pagination via cursor and filtering by search term (searches name, id, and summary).',
+    'Use this tool to find resources in EventCatalog, or to list a collection (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams, ADRs or proposals). With a search term and no collection it searches every collection at once (id, name and summary, best matches first; a name written differently or as an acronym also matches) and each result says which collection it is in. Supports pagination via cursor.',
   getResource:
     'Use this tool to get a specific resource from EventCatalog by its id. Returns the frontmatter and markdown documentation. Omit the version to get the latest version.',
   getMessagesProducedOrConsumedByResource:
@@ -1564,7 +1698,7 @@ export const toolDescriptions = {
   getCustomDocs:
     'Use this tool to list the custom documentation pages in EventCatalog (guides, runbooks, architecture notes, onboarding docs, etc.). Returns page ids, titles, and summaries without page content. Supports pagination via cursor and filtering by search term (searches title, id, and summary).',
   searchCustomDocs:
-    'Use this tool to search the full text of custom documentation pages in EventCatalog. Returns the best matching sections, each with the page id, section heading, and a short snippet. To read more, call getCustomDoc with the returned page id (and optionally the section heading). Reformulate the query and search again if the first results are not relevant. If you are unsure where to find something, or the structured catalog tools have not answered the question, search here - custom documentation often contains guides, runbooks, and context not captured elsewhere in the catalog. An empty result may simply mean the catalog has no custom documentation on the topic.',
+    'Use this tool to search the full text of custom documentation pages in EventCatalog. Returns the best matching sections, each with the page id, its link, section heading, and a short snippet. Link a page with its `link`, never a URL built from its id. To read more, call getCustomDoc with the returned page id (and optionally the section heading). Reformulate the query and search again if the first results are not relevant. If you are unsure where to find something, or the structured catalog tools have not answered the question, search here - custom documentation often contains guides, runbooks, and context not captured elsewhere in the catalog. An empty result may simply mean the catalog has no custom documentation on the topic.',
   getCustomDoc:
     'Use this tool to get the full markdown content of a custom documentation page by its id or slug. Optionally pass a section heading to get only that section - prefer this for large pages to keep responses small.',
 };

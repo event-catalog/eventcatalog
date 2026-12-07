@@ -30,8 +30,10 @@ export const catalogChatTools = {
   getResources: tool({
     description: toolDescriptions.getResources,
     inputSchema: z.object({
-      collection: collectionSchema.describe('The collection to get the resources from'),
-      search: z.string().optional().describe('Only resources whose id, name or summary contains this (case-insensitive)'),
+      collection: collectionSchema
+        .optional()
+        .describe('The collection to list or search. Leave out to search every collection (a search term is then needed)'),
+      search: z.string().optional().describe('Only resources whose id, name or summary matches this (case-insensitive)'),
       cursor: z.string().optional().describe('The nextCursor from the previous page, to get the next page'),
     }),
     execute: async ({ collection, search, cursor }) => {

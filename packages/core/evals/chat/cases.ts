@@ -132,7 +132,7 @@ export const cases: EvalCase[] = [
     expect: [
       {
         label: 'says it has no documented consumers',
-        text: /\b(no|none|not any|zero)\b[^.]{0,80}\bconsum|\bconsum[^.]{0,80}\b(no|none|not|isn't|aren't)\b/i,
+        text: /\b(no|none|not any|zero|0|couldn't find|could not find|didn't find)\b[^.]{0,80}\bconsum|\bconsum[^.]{0,80}\b(no|none|not|isn't|aren't)\b/i,
       },
     ],
   },

@@ -120,6 +120,25 @@ describe('createScopedCatalogTools', () => {
     });
   });
 
+  it('searches every collection in the scope when no collection is given', async () => {
+    const tools = createScopedCatalogTools(createScope());
+
+    await expect(tools.getResources({ search: 'Payment Service' })).resolves.toEqual({
+      resources: [
+        {
+          id: 'payment-service',
+          version: '1.0.0',
+          name: 'Payment Service',
+          summary: 'Processes payments',
+          collection: 'services',
+        },
+      ],
+      nextCursor: undefined,
+      totalCount: 1,
+      scope: { kind: 'domain', id: 'payments', version: '1.0.0' },
+    });
+  });
+
   it('fails closed before looking up a resource outside the scope', async () => {
     const tools = createScopedCatalogTools(createScope());
 

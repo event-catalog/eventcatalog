@@ -9,7 +9,8 @@ import {
   getProducersOfMessage,
   getResource,
   getSchemaForResource,
-  paginate,
+  listResources,
+  SEARCH_OR_COLLECTION_NEEDED,
 } from '@features/tools/catalog-tools';
 import type { McpScope } from './mcp-scope';
 import type { ArchitectureDiagramDetail } from '@utils/node-graphs/architecture-diagram-types';
@@ -28,33 +29,12 @@ const filterScopedReferences = (scope: McpScope, resources: any[] | undefined, d
 
 export function createScopedCatalogTools(scope: McpScope) {
   return {
-    async getResources(params: { collection: string; cursor?: string; search?: string }) {
-      let resources = scope.list(params.collection).map((resource) => ({
-        id: resource.data.id,
-        version: resource.data.version,
-        name: resource.data.name,
-        summary: resource.data.summary,
-      }));
+    async getResources(params: { collection?: string; cursor?: string; search?: string }) {
+      if (!params.collection && !params.search?.trim()) return SEARCH_OR_COLLECTION_NEEDED;
 
-      if (params.search) {
-        const searchTerm = params.search.toLowerCase().trim();
-        resources = resources.filter(
-          (resource) =>
-            resource.id?.toLowerCase().includes(searchTerm) ||
-            resource.name?.toLowerCase().includes(searchTerm) ||
-            resource.summary?.toLowerCase().includes(searchTerm)
-        );
-      }
-
-      const result = paginate(resources, params.cursor);
-      if ('error' in result) return result;
-
-      return {
-        resources: result.items,
-        nextCursor: result.nextCursor,
-        totalCount: result.totalCount,
-        scope: scope.ref,
-      };
+      const entries = params.collection ? scope.list(params.collection) : scope.listAll();
+      const result = listResources(entries, { search: params.search, cursor: params.cursor, withCollection: !params.collection });
+      return 'error' in result ? result : { ...result, scope: scope.ref };
     },
 
     async getResource(params: { collection: string; id: string; version?: string }) {

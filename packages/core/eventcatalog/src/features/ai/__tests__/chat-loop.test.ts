@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { simulateReadableStream, tool, type UIMessageChunk } from 'ai';
+import { simulateReadableStream, tool, type ToolSet, type UIMessageChunk } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
 import { FOLLOW_UPS_PART, WRAP_UP_MESSAGE, callSettingsFrom, streamChatAnswer } from '../chat-loop';
@@ -53,13 +53,16 @@ const tools = {
 
 const QUESTION = 'Which messages does the orders system send?';
 
-const answer = async (model: MockLanguageModelV4, { followUps = false, includeStats = false } = {}) => {
+const answer = async (
+  model: MockLanguageModelV4,
+  { followUps = false, includeStats = false, withTools = tools as ToolSet } = {}
+) => {
   const chunks: UIMessageChunk[] = [];
   const reader = streamChatAnswer({
     model,
     instructions: 'You answer questions about a catalog.',
     messages: [{ role: 'user', content: QUESTION }],
-    tools,
+    tools: withTools,
     maxSteps: 3,
     followUps,
     includeStats,
@@ -196,6 +199,7 @@ describe('streamChatAnswer', () => {
       messageMetadata: {
         steps: 4,
         fallback: true,
+        firstCallInputTokens: 10,
         usage: { inputTokens: 50, outputTokens: 25, cacheReadTokens: 0 },
       },
     });
@@ -207,6 +211,27 @@ describe('streamChatAnswer', () => {
     const result = await answer(model);
 
     expect(result.finish).not.toHaveProperty('messageMetadata');
+  });
+
+  describe('when the model calls a tool with input the tool does not accept', () => {
+    const withTools = {
+      getOrder: tool({ inputSchema: z.object({ id: z.string() }), execute: async () => ({ found: 'an order' }) }),
+    };
+    const rejectedCall = () =>
+      new MockLanguageModelV4({ doStream: [step(toolCall('getOrder')), step(...text('I could not find the order.'))] });
+    const rejection = (chunks: UIMessageChunk[]) => chunks.find((chunk) => chunk.type === 'tool-input-error');
+
+    it('says why when stats are asked for, so the evals can report it', async () => {
+      const result = await answer(rejectedCall(), { includeStats: true, withTools });
+
+      expect(rejection(result.chunks)).toMatchObject({ toolName: 'getOrder', errorText: expect.stringContaining('id') });
+    });
+
+    it('hides why otherwise', async () => {
+      const result = await answer(rejectedCall(), { withTools });
+
+      expect(rejection(result.chunks)).toMatchObject({ toolName: 'getOrder', errorText: 'An error occurred.' });
+    });
   });
 });
 
