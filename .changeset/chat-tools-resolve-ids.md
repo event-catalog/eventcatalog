@@ -1,5 +1,5 @@
 ---
-'@eventcatalog/core': patch
+"@eventcatalog/core": patch
 ---
 
 fix(core): the assistant and MCP tools find a resource from its name, acronym or a differently written id
