@@ -1,145 +1,136 @@
-<div align="center">
-
-<img src="./images/banner.png" alt="EventCatalog overview" width="800" />
-
-## The source-available documentation tool for software architectures.
-
-A documentation tool designed for software architecture not generic pages.
-
-Document systems, domains, services, messages and schemas. Document your architecture they way you build it.
-
-Customize your documentation to fit your workflow. Automate it, customize it, visualize it.
-
-[![main](https://github.com/event-catalog/eventcatalog/actions/workflows/verify-build.yml/badge.svg)](https://github.com/event-catalog/eventcatalog/actions/workflows/verify-build.yml)
-[![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue.svg)](https://github.com/event-catalog/eventcatalog/blob/main/LICENSE)
-[![npm version](https://badge.fury.io/js/@eventcatalog%2Fcore.svg)](https://badge.fury.io/js/@eventcatalog/core)
-[![All Contributors](https://img.shields.io/badge/all_contributors-69-orange.svg?style=flat-square)](#contributors-)
-
-**40,000+ catalogs created**
-
-</div>
-
-<br/>
-
 <p align="center">
-  <img src="./images/visualizer-demo.gif" alt="Architecture visualiser" width="800" />
+  <a href="https://www.eventcatalog.dev">
+    <img src="./images/readme/banner.png" alt="EventCatalog. The catalog for your software architecture. Document your domains, services, messages, and schemas in one connected model." width="100%">
+  </a>
 </p>
 
-[Documentation](https://www.eventcatalog.dev/docs) | [Live Demo](https://demo.eventcatalog.dev) | [Discord](https://discord.gg/3rjaZMmrAm)
+<p align="center">
+  <a href="https://www.eventcatalog.dev"><strong>Website</strong></a> ·
+  <a href="https://www.eventcatalog.dev/docs"><strong>Documentation</strong></a> ·
+  <a href="https://demo.eventcatalog.dev"><strong>Demo</strong></a> ·
+  <a href="https://discord.gg/3rjaZMmrAm"><strong>Discord</strong></a>
+</p>
 
+<p align="center">
+  <a href="https://github.com/event-catalog/eventcatalog/actions/workflows/verify-build.yml"><img src="https://github.com/event-catalog/eventcatalog/actions/workflows/verify-build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/event-catalog/eventcatalog/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-BSL%201.1-171717" alt="License: BSL 1.1"></a>
+  <a href="https://www.npmjs.com/package/@eventcatalog/core"><img src="https://img.shields.io/npm/v/@eventcatalog/core?color=171717&label=npm" alt="The npm version of @eventcatalog/core"></a>
+  <a href="#contributors-"><img src="https://img.shields.io/badge/contributors-76-171717" alt="76 contributors"></a>
+</p>
 
-<br/>
+## EventCatalog
 
-## Get started in seconds
+EventCatalog is a documentation tool for software architecture.
+You document your domains, systems, services, messages, and schemas in files. EventCatalog makes a website from these files, and shows how each part connects to the other parts.
+
+You host EventCatalog yourself. Your documentation stays in your repository, next to your code.
+
+- **See how your architecture connects.** Each service shows the messages that it sends and receives.
+- **Find a schema.** All schemas of the catalog are in one place that you can search.
+- **Show a business flow.** A flow tells one process from the first step to the last step.
+- **Ask a question.** The AI chat and the MCP server answer questions about your architecture.
+
+Users made more than 40,000 catalogs with EventCatalog.
+
+## Get started
+
+You need [Node.js](https://nodejs.org).
 
 ```bash
 npx @eventcatalog/create-eventcatalog@latest my-catalog
 ```
 
-That's it. Open `http://localhost:3000` and start documenting your architecture.
+The command makes a catalog in the directory `my-catalog`, with example content. Then start the catalog:
 
-Looking for a guided walkthrough? Check out the [Getting Started](https://www.eventcatalog.dev/docs/development/getting-started/installation) guide.
+```bash
+cd my-catalog
+npm run dev
+```
 
----
+Open `http://localhost:3000`.
 
-## Core Features
+For each step with an explanation, see the [installation guide](https://www.eventcatalog.dev/docs/development/getting-started/installation).
 
-### Document your architecture
+## What EventCatalog does
 
-Document domains, services and messages across your architecture.
+### See your architecture
 
-<p align="center">
-  <img src="./images/overview-demo.gif" alt="EventCatalog overview" width="800" />
-</p>
-
-### AI-powered discovery
-
-Ask questions about your architecture and business in natural language. The built-in AI chat and MCP server let you and your tools query your catalog.
+EventCatalog draws your architecture from your documentation. Select a domain, a system, or a service to see only that part.
 
 <p align="center">
-  <img src="./images/ai-demo.gif" alt="AI-powered discovery" width="800" />
+  <a href="https://demo.eventcatalog.dev/visualiser/graph?lens=domains"><img src="./images/readme/architecture.png" alt="The architecture graph of the demo catalog. Each domain is a group of systems, services, and messages." width="100%"></a>
 </p>
 
-### Schema explorer
+### Document each service
 
-Quickly find any schema across your catalog — OpenAPI, AsyncAPI, Protobuf, JSON Schema, Avro, and more. All in one searchable place.
+Each domain, service, and message has a page. Write the page in Markdown, and add the owners, the versions, and the links to the code.
 
 <p align="center">
-  <img src="./images/schema-explorer-demo.gif" alt="Schema explorer" width="800" />
+  <a href="https://demo.eventcatalog.dev/docs/services/checkout-orchestrator/1.0.0"><img src="./images/readme/service.png" alt="The page of the Checkout Orchestrator service, with its messages, channels, flows, and owners in the left column." width="100%"></a>
 </p>
 
-### Schema fields
+### See what a service sends and receives
 
-Filter and find any property on any field across your entire catalog. See how fields are used across services and messages.
+Each service has a diagram. The diagram shows the messages, the channels, and the services on the other side.
 
 <p align="center">
-  <img src="./images/schema-fields-demo.gif" alt="Schema fields explorer" width="800" />
+  <a href="https://demo.eventcatalog.dev/visualiser/services/checkout-orchestrator/1.0.0"><img src="./images/readme/diagram.png" alt="The diagram of the Checkout Orchestrator service. It sends three commands to three other services." width="100%"></a>
 </p>
 
-### Bring your own docs
+### Find a schema
 
-Attach architecture decision records, runbooks, and any custom documentation to your domains, services, and teams. Version them alongside your architecture.
+The schema explorer lists all schemas of the catalog: OpenAPI, AsyncAPI, Protobuf, JSON Schema, Avro, and more.
+You can also search for one field, and see each service and message that uses it.
 
 <p align="center">
-  <img src="./images/bring-your-own-docs.gif" alt="Bring your own docs" width="800" />
+  <a href="https://demo.eventcatalog.dev/schemas/explorer"><img src="./images/readme/schemas.png" alt="The schema explorer, with a list of schemas at the left and the JSON Schema of one command at the right." width="100%"></a>
 </p>
 
-### Document business flows
+### Show a business flow
 
-Tell the end-to-end story of your business workflows. Reference the services and messages you already have to build a higher-level picture of how everything fits together.
+A flow uses the services and messages that you documented already. A reader can go through the flow one step at a time.
 
 <p align="center">
-  <img src="./images/flow-demo.gif" alt="Business flow documentation" width="800" />
+  <a href="https://demo.eventcatalog.dev/visualiser/flows/place-an-order/1.0.0"><img src="./images/readme/flow.png" alt="Step 5 of 12 in the flow Place an Order: the Checkout API service starts the checkout." width="100%"></a>
 </p>
 
-### And much more...
+### More functions
 
-- **Version your resources** — Full semantic versioning for events, commands, services, and more
-- **15+ generators** — Auto-generate from AsyncAPI, OpenAPI, Kafka, Confluent, AWS EventBridge, and more
-- **Customizable** — Themes, custom MDX components, and configurable layouts
-- **Enterprise ready** — OAuth2, RBAC, schema governance, breaking change detection
-
----
+- **AI chat and MCP server.** Ask questions about your architecture in usual language. Your AI tools can read the catalog through the MCP server.
+- **Your own documentation.** Add architecture decision records, runbooks, and other pages to your domains, services, and teams.
+- **Versions.** Each event, command, service, and other resource has a semantic version.
+- **Generators.** More than 15 generators make documentation from AsyncAPI, OpenAPI, Kafka, Confluent, AWS EventBridge, and more.
+- **Your own design.** Use themes, custom MDX components, and layouts that you configure.
+- **Functions for large organizations.** OAuth2, access control by role (RBAC), schema governance, and the detection of breaking changes.
 
 ## Demos
 
-See EventCatalog powering real-world architectures:
+Each demo is a catalog for one type of business.
 
-| | | |
-|---|---|---|
-| [**E-Commerce**](https://demo.eventcatalog.dev/) | [**Finance**](https://eventcatalog-examples-finance.vercel.app/) | [**Healthcare**](https://eventcatalog-examples-healthcare.vercel.app/) |
-| [**SaaS**](https://eventcatalog-examples-saas.vercel.app/) | | |
-
----
+| Demo | Link |
+|---|---|
+| E-commerce | https://demo.eventcatalog.dev |
+| Finance | https://eventcatalog-examples-finance.vercel.app |
+| Healthcare | https://eventcatalog-examples-healthcare.vercel.app |
+| SaaS | https://eventcatalog-examples-saas.vercel.app |
 
 ## Packages
 
-| Package | Description |
-|---------|-------------|
-| [@eventcatalog/core](./packages/core) | Main catalog application (Astro + React) |
-| [@eventcatalog/sdk](./packages/sdk) | Node.js SDK for programmatic catalog management |
-| [@eventcatalog/create-eventcatalog](./packages/create-eventcatalog) | CLI scaffolding tool |
-| [@eventcatalog/visualiser](./packages/visualiser) | Standalone React visualiser component |
+| Package | What it is |
+|---|---|
+| [@eventcatalog/core](./packages/core) | The catalog application (Astro and React). |
+| [@eventcatalog/sdk](./packages/sdk) | A Node.js SDK that reads and writes a catalog from code. |
+| [@eventcatalog/create-eventcatalog](./packages/create-eventcatalog) | The command that makes a new catalog. |
+| [@eventcatalog/visualiser](./packages/visualiser) | The React component that draws the diagrams. |
 
----
+## Documentation and help
 
-## Documentation
+- Read the [documentation](https://www.eventcatalog.dev/docs/development/getting-started).
+- Ask a question in the [EventCatalog Discord](https://discord.gg/3rjaZMmrAm).
 
-Visit the [official docs](https://www.eventcatalog.dev/docs/development/getting-started) to learn more.
+## Contribute
 
----
-
-## Support
-
-Need help? Join the [EventCatalog Discord](https://discord.gg/3rjaZMmrAm).
-
----
-
-## Contributing
-
-We welcome contributions! See the [contributing guidelines](https://eventcatalog.dev/docs/contributing/overview) to get started.
-
----
+We accept contributions. Read the [contribution guide](https://eventcatalog.dev/docs/contributing/overview) before you start.
 
 ## Contributors ✨
 
