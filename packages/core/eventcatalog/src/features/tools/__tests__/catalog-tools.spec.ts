@@ -383,12 +383,47 @@ describe('getResource', () => {
 
   it.each([
     ['a differently written id', 'order-created', 'events', 'OrderCreated'],
-    ['part of an id', 'Inventory', 'events', 'InventoryUpdated'],
+    ['the name', 'Payment Processed', 'events', 'PaymentProcessed'],
     ['an acronym of the name', 'PS', 'services', 'PaymentService'],
-  ])('suggests resources the model may have meant when given %s', async (_, id, collection, expected) => {
+  ])('returns the resource when given %s that only one resource matches', async (_, id, collection, expected) => {
     const result = await getResource({ collection, id });
+    expect(result).toMatchObject({ id: expected, collection });
+  });
+
+  it('says what the real id is when the id given was not it, so the model links the resource with its real id', async () => {
+    const result = await getResource({ collection: 'events', id: 'order-created' });
+    expect(result).toMatchObject({
+      note: 'No resource has the id "order-created": this is "OrderCreated". Use "OrderCreated" in links and other calls.',
+    });
+  });
+
+  it('adds no note when the id given is the id of the resource', async () => {
+    const result = await getResource({ collection: 'events', id: 'OrderCreated' });
+    expect(result).not.toHaveProperty('note');
+  });
+
+  it('suggests the resource the model may have meant when given part of an id', async () => {
+    const result = await getResource({ collection: 'events', id: 'Inventory' });
     expect('error' in result).toBe(true);
-    expect((result as { didYouMean?: { id: string }[] }).didYouMean?.map((resource) => resource.id)).toEqual([expected]);
+    expect((result as { didYouMean?: { id: string }[] }).didYouMean?.map((resource) => resource.id)).toEqual([
+      'InventoryUpdated',
+    ]);
+  });
+
+  it('suggests resources, rather than picking one, when more than one matches the id given', async () => {
+    const profileService = {
+      id: 'ProfileService-1.0.0',
+      collection: 'services',
+      data: { id: 'ProfileService', version: '1.0.0', name: 'Profile Service' },
+    };
+    await withFixtures('services', [profileService], async () => {
+      const result = await getResource({ collection: 'services', id: 'PS' });
+      expect('error' in result).toBe(true);
+      expect((result as { didYouMean?: { id: string }[] }).didYouMean?.map((resource) => resource.id)).toEqual([
+        'PaymentService',
+        'ProfileService',
+      ]);
+    });
   });
 
   it('suggests nothing when no resource is like the id', async () => {
@@ -797,6 +832,13 @@ describe('getProducersOfMessage', () => {
 });
 
 describe('getConsumersOfMessage', () => {
+  it('finds the consumers of a message whose id was written from its name, and returns its real id', async () => {
+    const result = await getConsumersOfMessage({ messageId: 'order-created', messageCollection: 'events' });
+
+    expect(result).toMatchObject({ message: { id: 'OrderCreated', collection: 'events' } });
+    expect((result as { consumers: ProducerConsumer[] }).consumers.map((consumer) => consumer.id)).toContain('PaymentService');
+  });
+
   it('finds services that receive exact version', async () => {
     const result = await getConsumersOfMessage({
       messageId: 'OrderCreated',
@@ -1725,6 +1767,14 @@ describe('explainUbiquitousLanguageTerms', () => {
 // ============================================
 
 describe('getCustomDocs', () => {
+  it("returns each page's link", async () => {
+    const result = await getCustomDocs({});
+    const docs = (result as { docs: { id: string; link: string }[] }).docs;
+
+    expect(docs.length).toBeGreaterThan(0);
+    for (const doc of docs) expect(doc.link).toBe(`/docs/custom/${doc.id.replace('docs/', '')}`);
+  });
+
   it('returns all custom docs with metadata but no body', async () => {
     const result = await getCustomDocs({});
     expect('error' in result).toBe(false);
@@ -1732,11 +1782,13 @@ describe('getCustomDocs', () => {
       expect(result.totalCount).toBe(2);
       expect(result.docs[0]).toEqual({
         id: 'docs/payments/runbook',
+        link: '/docs/custom/payments/runbook',
         title: 'Payment Runbook',
         summary: 'How we operate payments',
       });
       expect(result.docs[1]).toEqual({
         id: 'docs/onboarding',
+        link: '/docs/custom/onboarding',
         title: 'Onboarding Guide',
         summary: 'Getting started as a new engineer',
         slug: 'getting-started',
@@ -1763,6 +1815,17 @@ describe('getCustomDocs', () => {
 });
 
 describe('searchCustomDocs', () => {
+  it("returns each result's link, and no search score", async () => {
+    const result = await searchCustomDocs({ query: 'refund' });
+    const results = (result as { results: Record<string, unknown>[] }).results;
+
+    expect(results.length).toBeGreaterThan(0);
+    for (const hit of results) {
+      expect(hit.link).toBe(`/docs/custom/${String(hit.docId).replace('docs/', '')}`);
+      expect(hit).not.toHaveProperty('score');
+    }
+  });
+
   it('finds docs by body content and returns the matched section with a snippet', async () => {
     const result = await searchCustomDocs({ query: 'refund fails' });
     expect('error' in result).toBe(false);
@@ -1789,6 +1852,11 @@ describe('searchCustomDocs', () => {
 });
 
 describe('getCustomDoc', () => {
+  it("returns the page's link, so the model does not build one from its id", async () => {
+    const result = await getCustomDoc({ id: 'docs/payments/runbook' });
+    expect(result).toMatchObject({ id: 'docs/payments/runbook', link: '/docs/custom/payments/runbook' });
+  });
+
   it('returns the full markdown and metadata for a doc by id', async () => {
     const result = await getCustomDoc({ id: 'docs/payments/runbook' });
     expect('error' in result).toBe(false);

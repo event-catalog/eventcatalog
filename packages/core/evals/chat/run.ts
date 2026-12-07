@@ -36,7 +36,10 @@ type Usage = {
   cacheReadTokens: number;
   cacheWriteTokens: number;
 };
-type Stats = { model: string; steps: number; fallback: boolean; usage: Usage };
+type Stats = { model: string; steps: number; fallback: boolean; firstCallInputTokens?: number; usage: Usage };
+
+/** A tool call that got the model nothing, and why */
+type WastedCall = { tool: string; error: string };
 
 type TrialResult = {
   caseId: string;
@@ -53,12 +56,20 @@ type TrialResult = {
   missingDiagram: boolean;
   error?: string;
   stats?: Stats;
+  /** Tools called with input they accept */
   toolCalls: string[];
+  /** Calls a tool's input schema refused, so it never ran: the model has to call again */
+  rejectedCalls: WastedCall[];
+  /** Calls that ran and came back with an error (e.g. a resource that isn't in the catalog) */
+  failedCalls: WastedCall[];
   toolOutputChars: number;
+  toolOutputCharsByTool: Record<string, number>;
   timeToFirstTextMs?: number;
   totalMs: number;
   answer: string;
 };
+
+type ToolSummary = { calls: number; rejected: number; failed: number; avgOutputChars: number };
 
 type GroupSummary = { trials: number; passed: number; avgSteps: number; avgInputTokens: number };
 
@@ -68,6 +79,8 @@ type Summary = {
   groups: Record<string, GroupSummary>;
   /** Calls to each tool, by the group of the case that made them: a tool should be used for its group's questions */
   toolCalls: Record<string, Record<string, number>>;
+  /** Each tool's calls, how many were refused or failed, and how much it returns */
+  tools: Record<string, ToolSummary>;
   trials: number;
   passed: number;
   passRate: number;
@@ -86,8 +99,14 @@ type Summary = {
   unneededDiagrams: number;
   avgSteps: number;
   avgToolCalls: number;
+  /** Tool calls refused by the tool's input schema */
+  rejectedToolCalls: number;
+  /** Tool calls that ran and returned an error */
+  failedToolCalls: number;
   avgToolOutputChars: number;
   avgInputTokens: number;
+  /** Input tokens of an answer's first model call: the instructions, tool definitions and question, sent again on every call */
+  avgFirstCallInputTokens: number;
   /** Share of input tokens read from the provider's cache */
   cachedShare: number;
   avgOutputTokens: number;
@@ -122,7 +141,12 @@ async function ask(evalCase: EvalCase) {
   let stats: Stats | undefined;
   let error: string | undefined;
   const toolCalls: string[] = [];
+  const rejectedCalls: WastedCall[] = [];
+  const failedCalls: WastedCall[] = [];
   let toolOutputChars = 0;
+  const toolOutputCharsByTool: Record<string, number> = {};
+  const toolOfCall = new Map<string, string>();
+  const rejectedCallIds = new Set<string>();
 
   const read = (line: string) => {
     if (!line.startsWith('data: ') || line === 'data: [DONE]') return;
@@ -130,9 +154,25 @@ async function ask(evalCase: EvalCase) {
     if (chunk.type === 'text-delta') {
       timeToFirstTextMs ??= performance.now() - started;
       answer += chunk.delta;
-    } else if (chunk.type === 'tool-input-available') toolCalls.push(chunk.toolName);
-    else if (chunk.type === 'tool-output-available') toolOutputChars += JSON.stringify(chunk.output ?? null).length;
-    else if (chunk.type === 'error') error = chunk.errorText;
+    } else if (chunk.type === 'tool-input-available') {
+      toolOfCall.set(chunk.toolCallId, chunk.toolName);
+      toolCalls.push(chunk.toolName);
+    } else if (chunk.type === 'tool-input-error') {
+      rejectedCallIds.add(chunk.toolCallId);
+      rejectedCalls.push({ tool: chunk.toolName, error: chunk.errorText });
+    } else if (chunk.type === 'tool-output-available') {
+      const tool = toolOfCall.get(chunk.toolCallId) ?? 'unknown';
+      const chars = JSON.stringify(chunk.output ?? null).length;
+      toolOutputChars += chars;
+      toolOutputCharsByTool[tool] = (toolOutputCharsByTool[tool] ?? 0) + chars;
+      // The catalog's tools return { error } instead of throwing
+      if (typeof chunk.output?.error === 'string') failedCalls.push({ tool, error: chunk.output.error });
+    } else if (chunk.type === 'tool-output-error') {
+      // A refused call also gets an error for its output: it's counted once, as refused
+      if (!rejectedCallIds.has(chunk.toolCallId)) {
+        failedCalls.push({ tool: toolOfCall.get(chunk.toolCallId) ?? 'unknown', error: chunk.errorText });
+      }
+    } else if (chunk.type === 'error') error = chunk.errorText;
     else if (chunk.type === 'finish' && chunk.messageMetadata) stats = chunk.messageMetadata;
   };
 
@@ -146,7 +186,18 @@ async function ask(evalCase: EvalCase) {
   }
   read(buffered);
 
-  return { answer, timeToFirstTextMs, totalMs: performance.now() - started, stats, error, toolCalls, toolOutputChars };
+  return {
+    answer,
+    timeToFirstTextMs,
+    totalMs: performance.now() - started,
+    stats,
+    error,
+    toolCalls,
+    rejectedCalls,
+    failedCalls,
+    toolOutputChars,
+    toolOutputCharsByTool,
+  };
 }
 
 // --- Checking -----------------------------------------------------------------------------------------------------
@@ -217,7 +268,10 @@ async function check(evalCase: EvalCase, trial: number): Promise<TrialResult> {
     invalidDiagrams: [],
     missingDiagram: false,
     toolCalls: [],
+    rejectedCalls: [],
+    failedCalls: [],
     toolOutputChars: 0,
+    toolOutputCharsByTool: {},
     totalMs: 0,
     answer: '',
   };
@@ -295,10 +349,21 @@ function summarise(results: TrialResult[]): Summary {
       toolCalls[tool][result.group] = (toolCalls[tool][result.group] ?? 0) + 1;
     }
   }
+  // Runs saved by an older version of this script don't have these
+  const tools: Summary['tools'] = {};
+  const toolSummary = (tool: string) => (tools[tool] ??= { calls: 0, rejected: 0, failed: 0, avgOutputChars: 0 });
+  for (const result of results) {
+    for (const tool of result.toolCalls) toolSummary(tool).calls += 1;
+    for (const call of result.rejectedCalls ?? []) toolSummary(call.tool).rejected += 1;
+    for (const call of result.failedCalls ?? []) toolSummary(call.tool).failed += 1;
+    for (const [tool, chars] of Object.entries(result.toolOutputCharsByTool ?? {})) toolSummary(tool).avgOutputChars += chars;
+  }
+  for (const tool of Object.values(tools)) tool.avgOutputChars = tool.calls ? tool.avgOutputChars / tool.calls : 0;
   return {
     model: withStats[0]?.stats?.model,
     groups,
     toolCalls,
+    tools,
     trials: results.length,
     passed: results.filter((result) => result.passed).length,
     passRate: results.filter((result) => result.passed).length / results.length,
@@ -316,8 +381,11 @@ function summarise(results: TrialResult[]): Summary {
     ).length,
     avgSteps: average(withStats.map((result) => result.stats!.steps)),
     avgToolCalls: average(ran.map((result) => result.toolCalls.length)),
+    rejectedToolCalls: sum(ran.map((result) => result.rejectedCalls?.length ?? 0)),
+    failedToolCalls: sum(ran.map((result) => result.failedCalls?.length ?? 0)),
     avgToolOutputChars: average(ran.map((result) => result.toolOutputChars)),
     avgInputTokens: average(usage('inputTokens')),
+    avgFirstCallInputTokens: average(withStats.flatMap((result) => result.stats!.firstCallInputTokens ?? [])),
     cachedShare: inputTokens ? sum(usage('cacheReadTokens')) / inputTokens : 0,
     avgOutputTokens: average(usage('outputTokens')),
     totalInputTokens: inputTokens,
@@ -366,6 +434,8 @@ function printResults(results: TrialResult[]) {
     if (result.brokenLinks.length) console.log(`    broken links: ${result.brokenLinks.join(', ')}`);
     if (result.invalidDiagrams?.length) console.log(`    invalid diagrams: ${result.invalidDiagrams.join(' | ')}`);
     if (result.missingDiagram) console.log('    no diagram');
+    for (const call of result.rejectedCalls ?? []) console.log(`    refused ${call.tool}: ${call.error.split('\n')[0]}`);
+    for (const call of result.failedCalls ?? []) console.log(`    failed ${call.tool}: ${call.error.split('\n')[0]}`);
   }
 }
 
@@ -382,7 +452,10 @@ const SUMMARY_ROWS: [keyof Summary, string, 'higher' | 'lower'][] = [
   ['fallbacks', 'needed the fallback', 'lower'],
   ['avgSteps', 'model calls / answer', 'lower'],
   ['avgToolCalls', 'tool calls / answer', 'lower'],
+  ['rejectedToolCalls', 'tool calls refused', 'lower'],
+  ['failedToolCalls', 'tool calls that failed', 'lower'],
   ['avgToolOutputChars', 'tool output chars / answer', 'lower'],
+  ['avgFirstCallInputTokens', 'input tokens of the 1st call', 'lower'],
   ['avgInputTokens', 'input tokens / answer', 'lower'],
   ['cachedShare', 'of which cached', 'higher'],
   ['avgOutputTokens', 'output tokens / answer', 'lower'],
@@ -434,6 +507,15 @@ function printSummary(summary: Summary, previous?: { label: string; summary: Sum
       .map(([group, count]) => `${group} ${count}`)
       .join(', ');
     console.log(`  ${tool.padEnd(40)} ${String(sum(Object.values(byGroup))).padStart(4)}  (${groups})`);
+  }
+
+  console.log(
+    `\n  ${'tool'.padEnd(40)} ${'calls'.padStart(6)} ${'refused'.padStart(8)} ${'failed'.padStart(7)} ${'chars / call'.padStart(13)}`
+  );
+  for (const [tool, stats] of Object.entries(summary.tools ?? {}).sort(([, a], [, b]) => b.calls - a.calls)) {
+    console.log(
+      `  ${tool.padEnd(40)} ${String(stats.calls).padStart(6)} ${String(stats.rejected).padStart(8)} ${String(stats.failed).padStart(7)} ${String(Math.round(stats.avgOutputChars)).padStart(13)}`
+    );
   }
 }
 
