@@ -284,6 +284,56 @@ describe('getResources', () => {
     }
   );
 
+  it('searches every collection when no collection is given, and says which collection each resource is in', async () => {
+    const result = await getResources({ search: 'OrderCreated' });
+
+    expect('error' in result).toBe(false);
+    if (!('error' in result)) {
+      expect(result.resources.length).toBeGreaterThan(0);
+      expect(result.resources[0]).toMatchObject({ id: 'OrderCreated', collection: 'events' });
+      expect(result.resources.every((resource: any) => typeof resource.collection === 'string')).toBe(true);
+    }
+  });
+
+  it('finds a resource from its acronym or its name written differently, and lists it before weaker matches', async () => {
+    const system = {
+      id: 'payment-processing-system-1.0.0',
+      collection: 'systems',
+      data: { id: 'payment-processing-system', name: 'Payment Processing System', version: '1.0.0', summary: 'Takes payments' },
+    };
+    const service = {
+      id: 'ledger-1.0.0',
+      collection: 'services',
+      data: { id: 'ledger', name: 'Ledger', version: '1.0.0', summary: 'Records what the payment processing system charged' },
+    };
+
+    await withFixtures('services', [service], () =>
+      withFixtures('systems', [system], async () => {
+        const byAcronym = await getResources({ search: 'PPS' });
+        const byName = await getResources({ search: 'PaymentProcessingSystem' });
+        const byWords = await getResources({ search: 'payment processing system' });
+
+        expect((byAcronym as any).resources).toEqual([
+          {
+            id: 'payment-processing-system',
+            version: '1.0.0',
+            name: 'Payment Processing System',
+            summary: 'Takes payments',
+            collection: 'systems',
+          },
+        ]);
+        expect((byName as any).resources.map((resource: any) => resource.id)).toEqual(['payment-processing-system']);
+        expect((byWords as any).resources.map((resource: any) => resource.id)).toEqual(['payment-processing-system', 'ledger']);
+      })
+    );
+  });
+
+  it('asks for a collection or a search term when given neither', async () => {
+    expect(await getResources({})).toEqual({
+      error: 'Give a collection to list, a search term to search every collection, or both.',
+    });
+  });
+
   it('returns empty resources for empty collection', async () => {
     // diagrams has only 1 item in mocks, but let's test with an empty scenario
     const result = await getResources({ collection: 'diagrams' });
@@ -348,6 +398,45 @@ describe('getResource', () => {
       expect(result.data.id).toBe('FraudReviewAgent');
       expect(result.data.model.provider).toBe('OpenAI');
     }
+  });
+
+  it('gives the real version of a resource the frontmatter points at without one', async () => {
+    const event = { id: 'InvoicePaid-3.1.0', collection: 'events', data: { id: 'InvoicePaid', version: '3.1.0' } };
+    const oldEvent = {
+      id: 'InvoicePaid-1.0.0',
+      collection: 'events',
+      filePath: 'events/InvoicePaid/versioned/1.0.0/index.mdx',
+      data: { id: 'InvoicePaid', version: '1.0.0' },
+    };
+    const service = {
+      id: 'BillingService-1.0.0',
+      collection: 'services',
+      data: {
+        id: 'BillingService',
+        version: '1.0.0',
+        sends: [
+          { id: 'InvoicePaid', version: 'latest' },
+          { id: 'NotInTheCatalog', version: 'latest' },
+          { id: 'InvoicePaid', version: '1.0.0' },
+        ],
+      },
+    };
+
+    await withFixtures('events', [event, oldEvent], () =>
+      withFixtures('services', [service], async () => {
+        const result = await getResource({ collection: 'services', id: 'BillingService' });
+
+        expect('error' in result).toBe(false);
+        if (!('error' in result)) {
+          expect(result.data.version).toBe('1.0.0');
+          expect(result.data.sends).toEqual([
+            { id: 'InvoicePaid', version: '3.1.0' },
+            { id: 'NotInTheCatalog' },
+            { id: 'InvoicePaid', version: '1.0.0' },
+          ]);
+        }
+      })
+    );
   });
 
   it('returns error when resource not found', async () => {
@@ -1232,6 +1321,23 @@ describe('findResourcesByOwner', () => {
 });
 
 describe('findMessageBySchemaId', () => {
+  it('returns the message with exactly that id, not a message in an earlier collection whose name matches it', async () => {
+    const event = {
+      id: 'order-requested-1.0.0',
+      collection: 'events',
+      data: { id: 'order-requested', name: 'RequestOrder', version: '1.0.0' },
+    };
+    const command = { id: 'RequestOrder-1.0.0', collection: 'commands', data: { id: 'RequestOrder', version: '1.0.0' } };
+
+    await withFixtures('events', [event], () =>
+      withFixtures('commands', [command], async () => {
+        const result = await findMessageBySchemaId({ messageId: 'RequestOrder' });
+
+        expect((result as any).resource).toMatchObject({ id: 'RequestOrder', collection: 'commands' });
+      })
+    );
+  });
+
   it('finds message in specified collection', async () => {
     const result = await findMessageBySchemaId({
       messageId: 'OrderCreated',

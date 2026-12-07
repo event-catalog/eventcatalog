@@ -127,7 +127,7 @@ function getServerInstructions(scope?: McpScope) {
         ]
       : []),
     'Resources are identified by an id and a version. Versions are optional on every tool: omit the version to use the latest version.',
-    'To find something, call getResources with a collection and a search term, then fetch the details with getResource. Use getSchemaForResource when you need a schema or OpenAPI/AsyncAPI specification for yourself, not to show it to the user.',
+    'To find something, call getResources with a search term (and no collection, to search every collection at once), then fetch the details with getResource. Use getSchemaForResource when you need a schema or OpenAPI/AsyncAPI specification for yourself, not to show it to the user.',
     'When the user wants to see or understand how something works or fits together (e.g. "show me how the Order Service works"), call showResource with view "architecture": it shows them an interactive diagram. Do not draw your own diagram of the architecture.',
     'When the user wants to see a schema, payload or the fields of a message (e.g. "show me the schema for OrderCreated"), call showResource with view "schema", not getSchemaForResource: it shows them an interactive schema viewer. Do not print the schema yourself.',
     'For relationships use getMessagesProducedOrConsumedByResource, getProducersOfMessage and getConsumersOfMessage. Before changing a message, call analyzeChangeImpact to find the affected services, agents and owning teams.',
@@ -166,9 +166,11 @@ function createMcpServer(
       title: 'List catalog resources',
       description: catalogTools.toolDescriptions.getResources,
       inputSchema: z.object({
-        collection: catalogTools.collectionSchema.describe('The collection to get the resources from'),
+        collection: catalogTools.collectionSchema
+          .optional()
+          .describe('The collection to list or search. Leave out to search every collection (a search term is then needed)'),
         cursor: z.string().optional().describe('Pagination cursor from previous response'),
-        search: z.string().optional().describe('Search term to filter resources by name, id, or summary (case-insensitive)'),
+        search: z.string().optional().describe('Only resources whose id, name or summary matches this (case-insensitive)'),
       }),
       annotations: readOnlyAnnotations,
     },

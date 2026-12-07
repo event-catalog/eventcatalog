@@ -324,39 +324,105 @@ async function notFound(error: string, collection: string, id: string) {
 }
 
 /**
- * Get resources from a collection with optional pagination and search
+ * How well a resource matches a search: 0 when the search is its id or name (however it's written, or as an acronym),
+ * 1 when its id or name contains it, 2 when only its summary does, and undefined when it doesn't match.
  */
-export async function getResources(params: { collection: string; cursor?: string; search?: string }) {
-  const resources = await getCollection(params.collection as any);
-  let allResults = resources.map((resource: any) => ({
-    id: resource.data.id,
-    version: resource.data.version,
-    name: resource.data.name,
-    summary: resource.data.summary,
+function searchRank(resource: { id?: string; name?: string; summary?: string }, search: string) {
+  const term = search.toLowerCase().trim();
+  const query = normaliseId(term);
+  const id = resource.id ?? '';
+  const name = resource.name ?? '';
+
+  if (query.length >= 2) {
+    if (normaliseId(id) === query || normaliseId(name) === query || acronym(id) === query || acronym(name) === query) return 0;
+    if (normaliseId(id).includes(query) || normaliseId(name).includes(query)) return 1;
+  }
+  if (id.toLowerCase().includes(term) || name.toLowerCase().includes(term)) return 1;
+  if (resource.summary?.toLowerCase().includes(term)) return 2;
+  return undefined;
+}
+
+/**
+ * A page of resources from catalog entries, optionally only those that match a search (best matches first).
+ * Each resource says which collection it is in when the entries come from more than one.
+ */
+export function listResources(entries: any[], params: { search?: string; cursor?: string; withCollection?: boolean }) {
+  let resources = entries.map((entry: any) => ({
+    id: entry.data.id as string,
+    version: entry.data.version as string,
+    name: entry.data.name as string,
+    summary: entry.data.summary as string,
+    ...(params.withCollection ? { collection: entry.collection as string } : {}),
   }));
 
-  // Apply search filter if provided
-  if (params.search) {
-    const searchTerm = params.search.toLowerCase().trim();
-    allResults = allResults.filter(
-      (resource) =>
-        resource.id?.toLowerCase().includes(searchTerm) ||
-        resource.name?.toLowerCase().includes(searchTerm) ||
-        resource.summary?.toLowerCase().includes(searchTerm)
-    );
+  const search = params.search?.trim();
+  if (search) {
+    resources = resources
+      .map((resource) => ({ resource, rank: searchRank(resource, search) }))
+      .filter((match): match is { resource: (typeof resources)[number]; rank: number } => match.rank !== undefined)
+      .sort((a, b) => a.rank - b.rank)
+      .map((match) => match.resource);
   }
 
-  const paginatedResult = paginate(allResults, params.cursor);
+  const page = paginate(resources, params.cursor);
+  if ('error' in page) return page;
 
-  if ('error' in paginatedResult) {
-    return paginatedResult;
+  return { resources: page.items, nextCursor: page.nextCursor, totalCount: page.totalCount };
+}
+
+export const SEARCH_OR_COLLECTION_NEEDED = {
+  error: 'Give a collection to list, a search term to search every collection, or both.',
+};
+
+/**
+ * List the resources in a collection, or search for resources: in one collection, or in every collection when none is given
+ */
+export async function getResources(params: { collection?: string; cursor?: string; search?: string }) {
+  if (!params.collection && !params.search?.trim()) return SEARCH_OR_COLLECTION_NEEDED;
+
+  const entries = params.collection
+    ? ((await getCollection(params.collection as any)) as any[])
+    : (
+        await Promise.all(
+          collectionSchema.options.map((collection) => getCollection(collection as any).catch(() => []) as Promise<any[]>)
+        )
+      ).flat();
+
+  return listResources(entries, { search: params.search, cursor: params.cursor, withCollection: !params.collection });
+}
+
+/** The current version of every resource, by id. An id that two collections use with different versions has none. */
+async function currentVersionsById() {
+  const collections = await Promise.all(
+    collectionSchema.options.map((collection) => getCollection(collection as any).catch(() => []) as Promise<any[]>)
+  );
+  const versions = new Map<string, string | undefined>();
+  for (const entry of collections.flat()) {
+    if (!entry?.data?.id || !entry.data.version || !isCurrentVersion(entry)) continue;
+    const known = versions.has(entry.data.id) && versions.get(entry.data.id) !== entry.data.version;
+    versions.set(entry.data.id, known ? undefined : entry.data.version);
   }
+  return versions;
+}
 
-  return {
-    resources: paginatedResult.items,
-    nextCursor: paginatedResult.nextCursor,
-    totalCount: paginatedResult.totalCount,
-  };
+/**
+ * Frontmatter points at other resources as { id, version }, and the version is "latest" when the author left it out.
+ * "latest" isn't a version a link can use, so each of those gets the resource's real version, or none when it isn't known.
+ */
+function withRealVersions(value: any, versions: Map<string, string | undefined>): any {
+  if (Array.isArray(value)) return value.map((item) => withRealVersions(item, versions));
+  if (!value || typeof value !== 'object' || value instanceof Date) return value;
+
+  const result: Record<string, any> = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (key === 'version' && child === 'latest' && typeof value.id === 'string') {
+      const version = versions.get(value.id);
+      if (version) result.version = version;
+      continue;
+    }
+    result[key] = withRealVersions(child, versions);
+  }
+  return result;
 }
 
 /**
@@ -379,7 +445,7 @@ export async function getResource(params: { collection: string; id: string; vers
     id: resource.data.id,
     version: resource.data.version,
     collection: params.collection,
-    data: resource.data,
+    data: withRealVersions(resource.data, await currentVersionsById()),
     body: resource.body,
   };
 }
@@ -985,43 +1051,49 @@ export async function findMessageBySchemaId(params: {
 }) {
   const collectionsToSearch = params.collection ? [params.collection] : (['events', 'commands', 'queries'] as const);
 
-  for (const collectionName of collectionsToSearch) {
-    const collection = await getCollection(collectionName);
-    const matches = getItemsFromCollectionByIdAndSemverOrLatest(
-      collection,
-      resolveId(collection, params.messageId),
-      params.messageVersion
-    );
-    const resource = matches[0];
-    if (resource) {
-      const [producers, consumers] = await Promise.all([
-        getResourcesThat('sends', resource),
-        getResourcesThat('receives', resource),
-      ]);
+  const collections = await Promise.all(
+    collectionsToSearch.map(async (name) => ({ name, entries: (await getCollection(name)) as any[] }))
+  );
 
-      return {
-        resource: {
-          id: (resource.data as any).id,
-          version: (resource.data as any).version,
-          name: (resource.data as any).name,
-          collection: collectionName,
-          summary: (resource.data as any).summary,
-          owners: (resource.data as any).owners || [],
-        },
-        producers: producers.map((s) => ({
-          id: (s.data as any).id,
-          version: (s.data as any).version,
-          name: (s.data as any).name || (s.data as any).id,
-          collection: s.collection,
-        })),
-        consumers: consumers.map((s) => ({
-          id: (s.data as any).id,
-          version: (s.data as any).version,
-          name: (s.data as any).name || (s.data as any).id,
-          collection: s.collection,
-        })),
-      };
+  // A message with exactly this id comes first, in any of the collections: only when there is none is the id read as a
+  // name or acronym (see resolveId), or an event the id happens to describe would be returned in place of the command
+  const find = (id: (entries: any[]) => string) => {
+    for (const { name, entries } of collections) {
+      const resource = getItemsFromCollectionByIdAndSemverOrLatest(entries, id(entries), params.messageVersion)[0];
+      if (resource) return { resource, collectionName: name };
     }
+  };
+  const found = find(() => params.messageId) ?? find((entries) => resolveId(entries, params.messageId));
+
+  if (found) {
+    const { resource, collectionName } = found;
+    const [producers, consumers] = await Promise.all([
+      getResourcesThat('sends', resource),
+      getResourcesThat('receives', resource),
+    ]);
+
+    return {
+      resource: {
+        id: (resource.data as any).id,
+        version: (resource.data as any).version,
+        name: (resource.data as any).name,
+        collection: collectionName,
+        summary: (resource.data as any).summary,
+        owners: (resource.data as any).owners || [],
+      },
+      producers: producers.map((s) => ({
+        id: (s.data as any).id,
+        version: (s.data as any).version,
+        name: (s.data as any).name || (s.data as any).id,
+        collection: s.collection,
+      })),
+      consumers: consumers.map((s) => ({
+        id: (s.data as any).id,
+        version: (s.data as any).version,
+        name: (s.data as any).name || (s.data as any).id,
+        collection: s.collection,
+      })),
+    };
   }
 
   return {
@@ -1588,7 +1660,7 @@ export async function getCustomDoc(params: { id: string; section?: string }) {
 
 export const toolDescriptions = {
   getResources:
-    'Use this tool to list the resources in a collection of EventCatalog (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams, ADRs or proposals). Supports pagination via cursor and filtering by search term (searches name, id, and summary).',
+    'Use this tool to find resources in EventCatalog, or to list a collection (events, commands, queries, services, agents, domains, systems, flows, channels, entities, containers, data products, diagrams, ADRs or proposals). With a search term and no collection it searches every collection at once (id, name and summary, best matches first; a name written differently or as an acronym also matches) and each result says which collection it is in. Supports pagination via cursor.',
   getResource:
     'Use this tool to get a specific resource from EventCatalog by its id. Returns the frontmatter and markdown documentation. Omit the version to get the latest version.',
   getMessagesProducedOrConsumedByResource:
