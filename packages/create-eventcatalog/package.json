@@ -42,17 +42,17 @@
     "chalk": "2.4.2",
     "commander": "2.20.0",
     "cpy": "^11.0.0",
-    "cross-spawn": "6.0.6",
+    "cross-spawn": "6.0.8",
     "fast-glob": "^3.3.2",
     "ora": "^5.4.1",
     "prettier": "^3.3.3",
     "prompts": "2.1.0",
-    "rimraf": "^5.0.7",
+    "rimraf": "^6.1.4",
     "tsup": "^8.1.0",
     "typescript": "^5.4.5",
     "update-check": "1.5.4",
     "validate-npm-package-name": "3.0.0",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "uuid": "^11.1.1"
