@@ -553,6 +553,36 @@ describe('export --format html', () => {
     expect(slice('system-billing')).toContain('Billing Service v0.0.1');
   });
 
+  it("shows a system's relationship and actor words from their edge, or from the older flat label", async () => {
+    await seedCatalog();
+    await writeSystem({
+      id: 'billing',
+      name: 'Billing System',
+      version: '1.0.0',
+      markdown: '',
+    } as any);
+    await writeSystem({
+      id: 'ordering',
+      name: 'Ordering System',
+      version: '1.0.0',
+      relationships: [{ id: 'billing', label: 'old words', edge: { label: 'invoices through' } }],
+      actors: [
+        { id: 'customer', name: 'Customer', edge: { label: 'places orders in' } },
+        { id: 'clerk', name: 'Clerk', label: 'refunds orders in' },
+      ],
+      markdown: '',
+    } as any);
+
+    const html = await exportHtml({ dir: CATALOG_PATH });
+    const start = html.indexOf('id="system-ordering"');
+    const system = html.slice(start, html.indexOf('</section>', start));
+
+    expect(system).toContain('<p class="attr-desc">invoices through</p>');
+    expect(system).not.toContain('old words');
+    expect(system).toContain('places orders in');
+    expect(system).toContain('refunds orders in');
+  });
+
   it('does not link a flow step to the latest version of a resource it pins to an older version', async () => {
     await seedCatalog();
     await writeFlow({

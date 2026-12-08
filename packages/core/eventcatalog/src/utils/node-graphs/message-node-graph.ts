@@ -8,7 +8,13 @@ import {
   getColorFromString,
   getEdgeLabelForMessageAsSource,
   getEdgeLabelForServiceAsTarget,
+  findMessageEdge,
+  getSendsAndReceivesText,
+  withMessageEdgeText,
+  withReceivesText,
+  withSendsText,
   versionMatches,
+  type MessageEdgeText,
 } from './utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 import { MarkerType, type Node, type Edge } from '@xyflow/react';
@@ -262,19 +268,25 @@ const getNodesAndEdges = async ({
 
     // If the producer does not have any channels defined, then we just connect the producer to the event directly
     if (!producerHasChannels) {
-      edges.push({
-        id: generatedIdForEdge(producer, message),
-        source: generateIdForNode(producer),
-        target: generateIdForNode(message),
-        label: getEdgeLabelForServiceAsTarget(message),
-        data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-        animated: false,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          width: 20,
-          height: 20,
-        },
-      });
+      edges.push(
+        withSendsText(
+          {
+            id: generatedIdForEdge(producer, message),
+            source: generateIdForNode(producer),
+            target: generateIdForNode(message),
+            label: getEdgeLabelForServiceAsTarget(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            animated: false,
+            markerEnd: {
+              type: MarkerType.ArrowClosed,
+              width: 20,
+              height: 20,
+            },
+          },
+          producer,
+          message
+        )
+      );
       continue;
     }
 
@@ -285,13 +297,17 @@ const getNodesAndEdges = async ({
       // If we cannot find the channel in EventCatalog, we just connect the producer to the event directly
       if (!channel) {
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(producer, message),
-            source: generateIdForNode(producer),
-            target: generateIdForNode(message),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          })
+          withSendsText(
+            createEdge({
+              id: generatedIdForEdge(producer, message),
+              source: generateIdForNode(producer),
+              target: generateIdForNode(message),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            }),
+            producer,
+            message
+          )
         );
         continue;
       }
@@ -316,13 +332,17 @@ const getNodesAndEdges = async ({
 
       // Connect the producer to the message
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(producer, message),
-          source: generateIdForNode(producer),
-          target: generateIdForNode(message),
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          label: getEdgeLabelForServiceAsTarget(message),
-        })
+        withSendsText(
+          createEdge({
+            id: generatedIdForEdge(producer, message),
+            source: generateIdForNode(producer),
+            target: generateIdForNode(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            label: getEdgeLabelForServiceAsTarget(message),
+          }),
+          producer,
+          message
+        )
       );
 
       // Connect the message to the channel
@@ -387,13 +407,17 @@ const getNodesAndEdges = async ({
     // If the consumer does not have any channels defined, connect the consumer to the event directly
     if (!consumerHasChannels) {
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(message, consumer),
-          source: generateIdForNode(message),
-          target: generateIdForNode(consumer),
-          label: getEdgeLabelForMessageAsSource(message),
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-        })
+        withReceivesText(
+          createEdge({
+            id: generatedIdForEdge(message, consumer),
+            source: generateIdForNode(message),
+            target: generateIdForNode(consumer),
+            label: getEdgeLabelForMessageAsSource(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+          }),
+          consumer,
+          message
+        )
       );
     }
 
@@ -404,13 +428,17 @@ const getNodesAndEdges = async ({
       // If we cannot find the channel in EventCatalog, we connect the message directly to the consumer
       if (!channel) {
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(message, consumer),
-            source: generateIdForNode(message),
-            target: generateIdForNode(consumer),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          })
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(message, consumer),
+              source: generateIdForNode(message),
+              target: generateIdForNode(consumer),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            }),
+            consumer,
+            message
+          )
         );
         continue;
       }
@@ -478,13 +506,17 @@ const getNodesAndEdges = async ({
               })
             );
             edges.push(
-              createEdge({
-                id: generatedIdForEdge(channel, consumer),
-                source: generateIdForNode(channel),
-                target: generateIdForNode(consumer),
-                label: getEdgeLabelForMessageAsSource(message),
-                data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-              })
+              withReceivesText(
+                createEdge({
+                  id: generatedIdForEdge(channel, consumer),
+                  source: generateIdForNode(channel),
+                  target: generateIdForNode(consumer),
+                  label: getEdgeLabelForMessageAsSource(message),
+                  data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+                }),
+                consumer,
+                message
+              )
             );
           }
         }
@@ -515,13 +547,17 @@ const getNodesAndEdges = async ({
 
         // Connect the channel to the consumer
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(channel, consumer),
-            source: generateIdForNode(channel),
-            target: generateIdForNode(consumer),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          })
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(channel, consumer),
+              source: generateIdForNode(channel),
+              target: generateIdForNode(consumer),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            }),
+            consumer,
+            message
+          )
         );
       }
     }
@@ -531,13 +567,19 @@ const getNodesAndEdges = async ({
   bothSentAndReceived.forEach((_message) => {
     if (message) {
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(message, _message) + '-both',
-          source: generateIdForNode(message),
-          target: generateIdForNode(_message),
-          label: 'publishes and subscribes',
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget: { source: message, target: _message } },
-        })
+        withMessageEdgeText(
+          createEdge({
+            id: generatedIdForEdge(message, _message) + '-both',
+            source: generateIdForNode(message),
+            target: generateIdForNode(_message),
+            label: 'publishes and subscribes',
+            data: {
+              customColor: getColorFromString(message.data.id),
+              rootSourceAndTarget: { source: message, target: _message },
+            },
+          }),
+          getSendsAndReceivesText(_message, message, { sends: 'publishes', receives: 'subscribes' })
+        )
       );
     }
   });
@@ -545,24 +587,33 @@ const getNodesAndEdges = async ({
   const appendNode = (node: Node) => {
     if (!nodes.some((existingNode: Node) => existingNode.id === node.id)) nodes.push(node);
   };
-  const appendEdge = (source: any, target: any, label: string, colorMessage: CollectionEntry<CollectionMessageTypes>) => {
+  const appendEdge = (
+    source: any,
+    target: any,
+    label: string,
+    colorMessage: CollectionEntry<CollectionMessageTypes>,
+    text?: MessageEdgeText
+  ) => {
     const id = generatedIdForEdge(source, target);
     if (edges.some((edge: Edge) => edge.id === id)) return;
 
     edges.push(
-      createEdge({
-        id,
-        source: generateIdForNode(source),
-        target: generateIdForNode(target),
-        label,
-        data: {
-          customColor: getColorFromString(colorMessage.data.id),
-          rootSourceAndTarget: {
-            source: { id: generateIdForNode(source), collection: source.collection },
-            target: { id: generateIdForNode(target), collection: target.collection },
+      withMessageEdgeText(
+        createEdge({
+          id,
+          source: generateIdForNode(source),
+          target: generateIdForNode(target),
+          label,
+          data: {
+            customColor: getColorFromString(colorMessage.data.id),
+            rootSourceAndTarget: {
+              source: { id: generateIdForNode(source), collection: source.collection },
+              target: { id: generateIdForNode(target), collection: target.collection },
+            },
           },
-        },
-      })
+        }),
+        text
+      )
     );
   };
   const appendReceiver = (receiver: MessageReceiver) => {
@@ -584,15 +635,39 @@ const getNodesAndEdges = async ({
   for (const relation of getTriggeredByOfMessage(messageReceivers, message, allMessages)) {
     appendNode(createTriggerMessageNode(relation.message, mode));
     appendReceiver(relation.receiver);
-    appendEdge(relation.message, relation.receiver, getEdgeLabelForMessageAsSource(relation.message), relation.message);
-    appendEdge(relation.receiver, message, getEdgeLabelForServiceAsTarget(message), message);
+    appendEdge(
+      relation.message,
+      relation.receiver,
+      getEdgeLabelForMessageAsSource(relation.message),
+      relation.message,
+      findMessageEdge(relation.receiver, 'receives', relation.message)
+    );
+    appendEdge(
+      relation.receiver,
+      message,
+      getEdgeLabelForServiceAsTarget(message),
+      message,
+      findMessageEdge(relation.receiver, 'sends', message)
+    );
   }
 
   for (const relation of getTriggersOfMessage(messageReceivers, message, allMessages)) {
     appendReceiver(relation.receiver);
     appendNode(createTriggerMessageNode(relation.message, mode));
-    appendEdge(message, relation.receiver, getEdgeLabelForMessageAsSource(message), message);
-    appendEdge(relation.receiver, relation.message, getEdgeLabelForServiceAsTarget(relation.message), relation.message);
+    appendEdge(
+      message,
+      relation.receiver,
+      getEdgeLabelForMessageAsSource(message),
+      message,
+      findMessageEdge(relation.receiver, 'receives', message)
+    );
+    appendEdge(
+      relation.receiver,
+      relation.message,
+      getEdgeLabelForServiceAsTarget(relation.message),
+      relation.message,
+      findMessageEdge(relation.receiver, 'sends', relation.message)
+    );
   }
 
   // Each producer and consumer pair adds the channels between them, so a channel several of them use is added
@@ -726,13 +801,17 @@ export const getNodesAndEdgesForConsumedMessage = ({
   // Warning edge if no producers or target channels are defined
   if (!hasProducers && !targetHasDefinedChannels) {
     edges.push(
-      createEdge({
-        id: generatedIdForEdge(message, target) + '-warning',
-        source: messageId,
-        target: generateIdForNode(target),
-        label: getEdgeLabelForMessageAsSource(message),
-        data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-      })
+      withReceivesText(
+        createEdge({
+          id: generatedIdForEdge(message, target) + '-warning',
+          source: messageId,
+          target: generateIdForNode(target),
+          label: getEdgeLabelForMessageAsSource(message),
+          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+        }),
+        target,
+        message
+      )
     );
   }
 
@@ -744,13 +823,17 @@ export const getNodesAndEdgesForConsumedMessage = ({
       if (!channel) {
         // No channe found, we just connect the message to the target directly
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(message, target),
-            source: messageId,
-            target: generateIdForNode(target),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          })
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(message, target),
+              source: messageId,
+              target: generateIdForNode(target),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            }),
+            target,
+            message
+          )
         );
         continue;
       }
@@ -777,13 +860,17 @@ export const getNodesAndEdgesForConsumedMessage = ({
 
       // Connect the channel to the target
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(channel, target),
-          source: channelId,
-          target: generateIdForNode(target),
-          label: getEdgeLabelForMessageAsSource(message),
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-        })
+        withReceivesText(
+          createEdge({
+            id: generatedIdForEdge(channel, target),
+            source: channelId,
+            target: generateIdForNode(target),
+            label: getEdgeLabelForMessageAsSource(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+          }),
+          target,
+          message
+        )
       );
 
       // If we dont have any producers, we will connect the message to the channel directly
@@ -817,13 +904,17 @@ export const getNodesAndEdgesForConsumedMessage = ({
 
     // The message is always connected directly to the producer
     edges.push(
-      createEdge({
-        id: generatedIdForEdge(producer, message),
-        source: producerId,
-        target: messageId,
-        label: getEdgeLabelForServiceAsTarget(message),
-        data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-      })
+      withSendsText(
+        createEdge({
+          id: generatedIdForEdge(producer, message),
+          source: producerId,
+          target: messageId,
+          label: getEdgeLabelForServiceAsTarget(message),
+          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+        }),
+        producer,
+        message
+      )
     );
 
     // Check if the producer is sending the message to a channel
@@ -839,13 +930,17 @@ export const getNodesAndEdgesForConsumedMessage = ({
     // of the target has no channels defined, we just connect the message to the target directly
     if ((!producerHasChannels && !targetHasChannels) || !targetHasChannels) {
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(message, target),
-          source: messageId,
-          target: generateIdForNode(target),
-          label: getEdgeLabelForMessageAsSource(message),
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-        })
+        withReceivesText(
+          createEdge({
+            id: generatedIdForEdge(message, target),
+            source: messageId,
+            target: generateIdForNode(target),
+            label: getEdgeLabelForMessageAsSource(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+          }),
+          target,
+          message
+        )
       );
       continue;
     }
@@ -880,19 +975,23 @@ export const getNodesAndEdgesForConsumedMessage = ({
       // If we cannot find the channel in EventCatalog, we just connect the message to the target directly
       if (!channel) {
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(message, target),
-            source: messageId,
-            target: generateIdForNode(target),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: {
-              customColor: getColorFromString(message.data.id),
-              rootSourceAndTarget: {
-                source: { id: generateIdForNode(message), collection: message.collection },
-                target: { id: generateIdForNode(target), collection: target.collection },
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(message, target),
+              source: messageId,
+              target: generateIdForNode(target),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: {
+                customColor: getColorFromString(message.data.id),
+                rootSourceAndTarget: {
+                  source: { id: generateIdForNode(message), collection: message.collection },
+                  target: { id: generateIdForNode(target), collection: target.collection },
+                },
               },
-            },
-          })
+            }),
+            target,
+            message
+          )
         );
         continue;
       }
@@ -900,19 +999,23 @@ export const getNodesAndEdgesForConsumedMessage = ({
       // Does the producer have any channels defined? If not, we just connect the message to the target directly
       if (!producerHasChannels) {
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(message, target),
-            source: messageId,
-            target: generateIdForNode(target),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: {
-              customColor: getColorFromString(message.data.id),
-              rootSourceAndTarget: {
-                source: { id: generateIdForNode(message), collection: message.collection },
-                target: { id: generateIdForNode(target), collection: target.collection },
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(message, target),
+              source: messageId,
+              target: generateIdForNode(target),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: {
+                customColor: getColorFromString(message.data.id),
+                rootSourceAndTarget: {
+                  source: { id: generateIdForNode(message), collection: message.collection },
+                  target: { id: generateIdForNode(target), collection: target.collection },
+                },
               },
-            },
-          })
+            }),
+            target,
+            message
+          )
         );
         continue;
       }
@@ -1042,13 +1145,17 @@ export const getNodesAndEdgesForProducedMessage = ({
 
   // Render the edge from the producer to the message
   edges.push(
-    createEdge({
-      id: generatedIdForEdge(source, message),
-      source: generateIdForNode(source),
-      target: messageId,
-      label: getEdgeLabelForServiceAsTarget(message),
-      data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-    })
+    withSendsText(
+      createEdge({
+        id: generatedIdForEdge(source, message),
+        source: generateIdForNode(source),
+        target: messageId,
+        label: getEdgeLabelForServiceAsTarget(message),
+        data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+      }),
+      source,
+      message
+    )
   );
 
   const sourceMessageConfiguration = source.data.sends?.find(
@@ -1068,13 +1175,17 @@ export const getNodesAndEdgesForProducedMessage = ({
       if (!channel) {
         // No channel found, we just connect the source directly to the message
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(source, message),
-            source: generateIdForNode(source),
-            target: messageId,
-            label: getEdgeLabelForServiceAsTarget(message),
-            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-          })
+          withSendsText(
+            createEdge({
+              id: generatedIdForEdge(source, message),
+              source: generateIdForNode(source),
+              target: messageId,
+              label: getEdgeLabelForServiceAsTarget(message),
+              data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+            }),
+            source,
+            message
+          )
         );
         continue;
       }
@@ -1151,13 +1262,17 @@ export const getNodesAndEdgesForProducedMessage = ({
     // or the consumer has no channels defined, we just connect the message to the consumer directly
     if ((!consumerHasChannels && !producerHasChannels) || !consumerHasChannels) {
       edges.push(
-        createEdge({
-          id: generatedIdForEdge(message, consumer),
-          source: messageId,
-          target: consumerId,
-          label: getEdgeLabelForMessageAsSource(message),
-          data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
-        })
+        withReceivesText(
+          createEdge({
+            id: generatedIdForEdge(message, consumer),
+            source: messageId,
+            target: consumerId,
+            label: getEdgeLabelForMessageAsSource(message),
+            data: { customColor: getColorFromString(message.data.id), rootSourceAndTarget },
+          }),
+          consumer,
+          message
+        )
       );
       continue;
     }
@@ -1172,13 +1287,17 @@ export const getNodesAndEdgesForProducedMessage = ({
       // as a fallback, rather than just an empty node floating around
       if (!channel) {
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(message, consumer),
-            source: messageId,
-            target: consumerId,
-            label: 'consumes',
-            data: edgeProps,
-          })
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(message, consumer),
+              source: messageId,
+              target: consumerId,
+              label: 'consumes',
+              data: edgeProps,
+            }),
+            consumer,
+            message
+          )
         );
         continue;
       }
@@ -1213,19 +1332,23 @@ export const getNodesAndEdgesForProducedMessage = ({
           })
         );
         edges.push(
-          createEdge({
-            id: generatedIdForEdge(channel, consumer),
-            source: generateIdForNode(channel),
-            target: generateIdForNode(consumer),
-            label: getEdgeLabelForMessageAsSource(message),
-            data: {
-              ...edgeProps,
-              rootSourceAndTarget: {
-                source: { id: generateIdForNode(message), collection: message.collection },
-                target: { id: generateIdForNode(consumer), collection: consumer.collection },
+          withReceivesText(
+            createEdge({
+              id: generatedIdForEdge(channel, consumer),
+              source: generateIdForNode(channel),
+              target: generateIdForNode(consumer),
+              label: getEdgeLabelForMessageAsSource(message),
+              data: {
+                ...edgeProps,
+                rootSourceAndTarget: {
+                  source: { id: generateIdForNode(message), collection: message.collection },
+                  target: { id: generateIdForNode(consumer), collection: consumer.collection },
+                },
               },
-            },
-          })
+            }),
+            consumer,
+            message
+          )
         );
         continue;
       }
@@ -1262,20 +1385,25 @@ export const getNodesAndEdgesForProducedMessage = ({
               },
             })
           );
+          // Says which message, after the consumer's own words for receiving it when its receives entry gives some
+          const receivesEdge = findMessageEdge(consumer, 'receives', message);
           edges.push(
-            createEdge({
-              id: generatedIdForEdge(channel, consumer),
-              source: generateIdForNode(channel),
-              target: generateIdForNode(consumer),
-              label: `${getEdgeLabelForMessageAsSource(message, true)} \n ${message.data.name}`,
-              data: {
-                ...edgeProps,
-                rootSourceAndTarget: {
-                  source: { id: generateIdForNode(message), collection: message.collection },
-                  target: { id: generateIdForNode(consumer), collection: consumer.collection },
+            withMessageEdgeText(
+              createEdge({
+                id: generatedIdForEdge(channel, consumer),
+                source: generateIdForNode(channel),
+                target: generateIdForNode(consumer),
+                label: `${receivesEdge?.label?.trim() || getEdgeLabelForMessageAsSource(message, true)} \n ${message.data.name}`,
+                data: {
+                  ...edgeProps,
+                  rootSourceAndTarget: {
+                    source: { id: generateIdForNode(message), collection: message.collection },
+                    target: { id: generateIdForNode(consumer), collection: consumer.collection },
+                  },
                 },
-              },
-            })
+              }),
+              { description: receivesEdge?.description }
+            )
           );
         }
       }

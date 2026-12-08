@@ -19,7 +19,9 @@ containers:
   - id: payment-database
 relationships:
   - id: stripe
-    label: requests charges from
+    edge:
+      label: requests charges from
+      description: Card charges and refunds go through the Stripe API, with idempotency keys per order.
   - id: fraud-detection
     label: screens payments with
 badges:

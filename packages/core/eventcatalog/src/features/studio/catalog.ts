@@ -49,7 +49,11 @@ export const getRelatedEdges = (
         source.type,
         target.type
       );
-      edges.push(relation.label ? { ...edge, label: relation.label } : edge);
+      edges.push({
+        ...edge,
+        ...(relation.label && { label: relation.label }),
+        ...(relation.description && { data: { ...edge.data, description: relation.description } }),
+      });
     }
   }
   return edges;

@@ -525,6 +525,7 @@ export const buildMessagePointer = (message: MessagePointerInput, options: { inc
   };
   if (message.fields) pointer.fields = message.fields;
   if (message.group) pointer.group = message.group;
+  if (message.edge) pointer.edge = { ...message.edge };
   if (options.includeTriggers && message.triggers) {
     pointer.triggers = message.triggers.map((trigger) => ({ ...trigger }));
   }

@@ -66,6 +66,8 @@ export default memo(function MultilineEdgeLabel(props: EdgeProps) {
         zIndex={zIndex}
         crossDomain={crossDomain}
         label={label}
+        description={data?.description}
+        edgeId={id}
         labelX={labelX}
         labelY={labelY}
       />

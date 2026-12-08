@@ -90,6 +90,94 @@ export const getEdgeLabelForMessageAsSource = (data: MessageCollectionItem, thro
   }
 };
 
+/** How a sends or receives entry's `edge` says to draw the edge for its message: its words and description */
+export type MessageEdgeText = { label?: string; description?: string };
+type MessagePointer = { id: string; version?: string; edge?: MessageEdgeText };
+/**
+ * A system relationship's (or actor's) edge: its `edge`, with the older flat `label` when `edge` doesn't give one
+ * (or gives a blank one), so systems written before `edge` draw as they did. The flat `description` is only on
+ * relationships hydrated by `getSystems` (utils/collections/systems.ts), which resolve `edge` the same way.
+ */
+export const getRelationshipEdge = (relationship: {
+  label?: string;
+  description?: string;
+  edge?: MessageEdgeText;
+}): MessageEdgeText => ({
+  label: relationship.edge?.label?.trim() || relationship.label,
+  description: relationship.edge?.description?.trim() || relationship.description,
+});
+
+/** A message, by its id and version */
+type MessageRef = { data: { id: string; version?: string } };
+
+/** The `edge` of a service's (or agent's) own sends or receives entry for a message, when it lists it with one */
+export const findMessageEdge = (
+  resource: { data?: Record<string, any> } | undefined,
+  key: 'sends' | 'receives',
+  message: MessageRef
+): MessageEdgeText | undefined => {
+  // A message can be listed more than once (e.g. per channel, or once pinned and once as `latest`): use the first
+  // entry for it that gives an edge
+  const entries = ((resource?.data?.[key] as MessagePointer[] | undefined) ?? []).filter(
+    (pointer) => pointer.id === message.data.id && versionMatches(pointer.version, message.data.version)
+  );
+  return entries.find((pointer) => pointer.edge)?.edge;
+};
+
+/**
+ * The edge drawn as its sends or receives entry's `edge` says: its `label` in place of EventCatalog's, and its
+ * `description` in the edge's data (shown when the edge's label is hovered). Unchanged when the entry gives neither.
+ */
+export const withMessageEdgeText = <E extends { label?: unknown; data?: Record<string, unknown> }>(
+  edge: E,
+  text: MessageEdgeText | undefined
+): E => {
+  const label = text?.label?.trim();
+  const description = text?.description?.trim();
+  if (!label && !description) return edge;
+  return {
+    ...edge,
+    ...(label && { label }),
+    ...(description && { data: { ...edge.data, description } }),
+  };
+};
+
+/** An edge from a producer to a message, drawn as the producer's sends entry for it says (its `edge`) */
+export const withSendsText = <E extends { label?: unknown; data?: Record<string, unknown> }>(
+  edge: E,
+  producer: { data?: Record<string, any> },
+  message: MessageRef
+) => withMessageEdgeText(edge, findMessageEdge(producer, 'sends', message));
+
+/** An edge into a consumer carrying a message (from it, or a channel), drawn as the consumer's receives entry says */
+export const withReceivesText = <E extends { label?: unknown; data?: Record<string, unknown> }>(
+  edge: E,
+  consumer: { data?: Record<string, any> },
+  message: MessageRef
+) => withMessageEdgeText(edge, findMessageEdge(consumer, 'receives', message));
+
+/**
+ * The words for one edge standing for a resource both sending and receiving a message: each entry's label (or the
+ * default for that side) joined with "&", and their descriptions. None when neither entry gives any.
+ */
+export const getSendsAndReceivesText = (
+  resource: { data?: Record<string, any> },
+  message: MessageRef,
+  defaults: { sends: string; receives: string }
+): MessageEdgeText | undefined => {
+  const sends = findMessageEdge(resource, 'sends', message);
+  const receives = findMessageEdge(resource, 'receives', message);
+  const [sendsLabel, receivesLabel] = [sends?.label?.trim(), receives?.label?.trim()];
+  const description = [sends?.description?.trim(), receives?.description?.trim()].filter(Boolean).join('\n\n');
+  if (!sendsLabel && !receivesLabel && !description) return undefined;
+  return {
+    ...((sendsLabel || receivesLabel) && {
+      label: `${sendsLabel || defaults.sends} & ${receivesLabel || defaults.receives}`,
+    }),
+    ...(description && { description }),
+  };
+};
+
 export const createEdge = (edgeOptions: Edge) => {
   return {
     label: 'subscribed by',

@@ -10,6 +10,8 @@ import {
   getColorFromString,
   getEdgeLabelForMessageAsSource,
   getEdgeLabelForServiceAsTarget,
+  withReceivesText,
+  withSendsText,
 } from './utils/utils';
 import { createTriggerMessageNode, getTriggerReceiverNodeData } from './message-node-graph';
 
@@ -92,8 +94,17 @@ export const buildMessageLineageGraph = ({
     relatedMessage: relation.message,
     nodes,
     edges: [
-      createLineageEdge(source, relation.receiver, getEdgeLabelForMessageAsSource(source), source),
-      createLineageEdge(relation.receiver, target, getEdgeLabelForServiceAsTarget(target), target),
+      // Drawn as the receiver's own receives and sends entries say (their `edge`), when they give one
+      withReceivesText(
+        createLineageEdge(source, relation.receiver, getEdgeLabelForMessageAsSource(source), source),
+        relation.receiver,
+        source
+      ),
+      withSendsText(
+        createLineageEdge(relation.receiver, target, getEdgeLabelForServiceAsTarget(target), target),
+        relation.receiver,
+        target
+      ),
     ],
   };
 };

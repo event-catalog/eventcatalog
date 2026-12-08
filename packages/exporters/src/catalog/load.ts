@@ -629,8 +629,13 @@ export const loadCatalog = async (dir: string): Promise<CatalogModel> => {
     flows: list(x.flows).map((p) => pointerRef('flow', p)),
     entities: list(x.entities).map((p) => pointerRef('entity', p)),
     dataStores: list(x.containers).map(storeRef),
-    relationships: list(x.relationships).map((r) => ({ ref: pointerRef('system', r), label: r.label })),
-    actors: list(x.actors).map((a) => ({ name: a.name || a.id, label: a.label, direction: a.direction })),
+    // A relationship's words are its `edge.label`, or (as before `edge`) its `label`
+    relationships: list(x.relationships).map((r) => ({ ref: pointerRef('system', r), label: r.edge?.label?.trim() || r.label })),
+    actors: list(x.actors).map((a) => ({
+      name: a.name || a.id,
+      label: a.edge?.label?.trim() || a.label,
+      direction: a.direction,
+    })),
   }));
 
   // ---------- teams and users ----------

@@ -103,11 +103,18 @@ export const detailPanelPropertySchema = z
   })
   .optional();
 
+// How a relationship's edge is drawn in diagrams: its words (in place of EventCatalog's) and a description
+export const edgeSchema = z.object({
+  label: z.string().optional(),
+  description: z.string().optional(),
+});
+
 export const sendsPointerSchema = z.object({
   id: z.string(),
   version: z.string().optional().default('latest'),
   fields: z.array(z.string()).optional(),
   group: z.string().optional(),
+  edge: edgeSchema.optional(),
   to: z
     .array(
       channelPointerSchema.extend({
@@ -128,6 +135,7 @@ export const receivesPointerSchema = z.object({
   version: z.string().optional().default('latest'),
   fields: z.array(z.string()).optional(),
   group: z.string().optional(),
+  edge: edgeSchema.optional(),
   triggers: z.array(triggersPointerSchema).optional(),
   from: z
     .array(

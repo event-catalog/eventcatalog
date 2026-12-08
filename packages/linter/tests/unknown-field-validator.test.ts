@@ -91,6 +91,29 @@ describe('collectUnknownKeys', () => {
     expect(unknown[0].knownKeys).toContain('to');
   });
 
+  it('accepts an edge (label and description) on sends and receives entries, and reports unknown keys inside it', () => {
+    const unknown = collectUnknownKeys(schemas.service, {
+      ...validService,
+      sends: [{ id: 'order-created', edge: { label: 'emits on checkout', description: 'Once paid' } }],
+      receives: [{ id: 'payment-taken', edge: { label: 'reconciles', colour: 'red' } }],
+    });
+    expect(unknown.map((u) => u.path)).toEqual(['receives[0].edge.colour']);
+  });
+
+  it("accepts an edge on a system's relationships and actors, alongside the older flat label", () => {
+    const unknown = collectUnknownKeys(schemas.system, {
+      id: 'shipping',
+      name: 'Shipping',
+      version: '1.0.0',
+      relationships: [
+        { id: 'carrier', edge: { label: 'books collections with', description: 'Nightly' } },
+        { id: 'billing', label: 'invoices through' },
+      ],
+      actors: [{ id: 'customer', edge: { label: 'tracks parcels in' } }],
+    });
+    expect(unknown).toEqual([]);
+  });
+
   it('finds unknown keys inside deeply nested objects', () => {
     const unknown = collectUnknownKeys(schemas.service, {
       ...validService,

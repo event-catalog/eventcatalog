@@ -16,6 +16,9 @@ receives:
         version: 1.0.0
   - id: payment-failed
     version: 1.0.0
+    edge:
+      label: retries charge
+      description: Retries up to three times, then cancels the order.
     from:
       - id: payments.outcomes
         version: 1.0.0
@@ -31,6 +34,9 @@ receives:
 sends:
   - id: payment-requested
     version: 1.0.0
+    edge:
+      label: charges card
+      description: Asks Stripe to charge the customer once an order is confirmed, using the saved card on file.
   - id: refund-requested
     version: 1.0.0
 writesTo:

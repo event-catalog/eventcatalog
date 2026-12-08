@@ -120,4 +120,101 @@ describe('System Context NodeGraph', () => {
       expect(edges[0].markerStart).toBeUndefined();
     });
   });
+
+  describe('edges drawn as relationships and actors say (their `edge`)', () => {
+    it('when a relationship gives an edge label and description, its edge shows the label and carries the description', async () => {
+      setSystems([
+        makeSystem('Shipping', {
+          relationships: [
+            { id: 'Carrier', edge: { label: 'books collections with', description: 'Nightly, through the carrier API' } },
+          ],
+        }),
+        makeSystem('Carrier'),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges).toHaveLength(1);
+      expect(edges[0].label).toBe('books collections with');
+      expect(edges[0].data?.description).toBe('Nightly, through the carrier API');
+    });
+
+    it('when a relationship gives a flat label (as before edge), its edge still shows it', async () => {
+      setSystems([
+        makeSystem('Shipping', { relationships: [{ id: 'Carrier', label: 'delivers shipments with' }] }),
+        makeSystem('Carrier'),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges[0].label).toBe('delivers shipments with');
+      expect(edges[0].data?.description).toBeUndefined();
+    });
+
+    it('when a relationship gives both a flat label and an edge label, the edge label is shown', async () => {
+      setSystems([
+        makeSystem('Shipping', { relationships: [{ id: 'Carrier', label: 'old words', edge: { label: 'new words' } }] }),
+        makeSystem('Carrier'),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges[0].label).toBe('new words');
+    });
+
+    it("when a relationship's edge gives a description but no label, its flat label is shown with the description", async () => {
+      setSystems([
+        makeSystem('Shipping', {
+          relationships: [{ id: 'Carrier', label: 'delivers shipments with', edge: { description: 'Same day in cities' } }],
+        }),
+        makeSystem('Carrier'),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges[0].label).toBe('delivers shipments with');
+      expect(edges[0].data?.description).toBe('Same day in cities');
+    });
+
+    it('when two systems relate to each other, their single edge keeps both descriptions', async () => {
+      setSystems([
+        makeSystem('Shipping', {
+          relationships: [{ id: 'Carrier', edge: { label: 'sends shipments to', description: 'Each morning' } }],
+        }),
+        makeSystem('Carrier', {
+          relationships: [{ id: 'Shipping', edge: { label: 'returns tracking to', description: 'As parcels move' } }],
+        }),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges).toHaveLength(1);
+      expect(edges[0].label).toBe('sends shipments to / returns tracking to');
+      expect(edges[0].data?.description).toBe('Each morning\n\nAs parcels move');
+    });
+
+    it('when an actor gives an edge label and description, its edge shows the label and carries the description', async () => {
+      setSystems([
+        makeSystem('Shipping', {
+          actors: [
+            { id: 'customer', name: 'Customer', edge: { label: 'tracks parcels in', description: 'From the mobile app' } },
+          ],
+        }),
+      ]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges).toHaveLength(1);
+      expect(edges[0].label).toBe('tracks parcels in');
+      expect(edges[0].data?.description).toBe('From the mobile app');
+    });
+
+    it('when an actor gives a flat label (as before edge), its edge still shows it', async () => {
+      setSystems([makeSystem('Shipping', { actors: [{ id: 'customer', name: 'Customer', label: 'tracks parcels in' }] })]);
+
+      const { edges } = await getNodesAndEdges({ id: 'Shipping', version: '1.0.0' });
+
+      expect(edges[0].label).toBe('tracks parcels in');
+    });
+  });
 });

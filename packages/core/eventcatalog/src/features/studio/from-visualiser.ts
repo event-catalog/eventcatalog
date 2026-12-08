@@ -70,7 +70,13 @@ export const canvasFromVisualiser = (
   const edges = snapshot.edges
     .filter(({ source, target }) => onCanvas.has(source) && onCanvas.has(target) && source !== target)
     .filter(({ source, target }) => !isInside(source, target) && !isInside(target, source))
-    .map(({ source, target, label, route }) => ({ from: source, to: target, ...(label && { label }), ...(route && { route }) }));
+    .map(({ source, target, label, description, route }) => ({
+      from: source,
+      to: target,
+      ...(label && { label }),
+      ...(description && { description }),
+      ...(route && { route }),
+    }));
 
   const levels = {
     ...(snapshot.levels[1] && { 1: levelFromVisualiser(snapshot.levels[1], nodes) }),

@@ -36,6 +36,32 @@ describe('message lineage graphs', () => {
     ]);
   });
 
+  it("draws each edge as the receiver's own receives and sends entries say (their edge), and EventCatalog's wording otherwise", () => {
+    const command = createMessage('commands', 'CreateOrder');
+    const event = createMessage('events', 'OrderCreated');
+    const service = {
+      collection: 'services',
+      data: {
+        id: 'OrderService',
+        name: 'OrderService',
+        version: '1.0.0',
+        receives: [{ id: 'CreateOrder', edge: { label: 'validates', description: 'Checks stock first' } }],
+        sends: [{ id: 'OrderCreated' }],
+      },
+    } as unknown as CollectionEntry<'services'>;
+
+    const graph = buildMessageLineageGraph({
+      currentMessage: command,
+      direction: 'triggers',
+      relation: { receiver: service, message: event },
+    });
+
+    expect(graph.edges.map((edge) => [edge.label, edge.data?.description])).toEqual([
+      ['validates', 'Checks stock first'],
+      ['publishes \nevent', undefined],
+    ]);
+  });
+
   it('builds an arbitrary triggering message through a domain to the focused message', () => {
     const query = createMessage('queries', 'CheckOrder');
     const event = createMessage('events', 'OrderReviewed');

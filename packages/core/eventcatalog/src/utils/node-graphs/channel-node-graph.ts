@@ -12,6 +12,8 @@ import {
   getEdgeLabelForMessageAsSource,
   getEdgeLabelForServiceAsTarget,
   getOperationFields,
+  withReceivesText,
+  withSendsText,
 } from './utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 import {
@@ -92,15 +94,20 @@ export const getNodesAndEdgesForChannelChain = ({
     }
   }
 
-  // Connect the last channel to the target, which accepts a command or query (it handles them) and consumes an event
+  // Connect the last channel to the target, which accepts a command or query (it handles them) and consumes an event,
+  // in the words of the target's receives entry for the message when it gives some
   edges.push(
-    createEdge({
-      id: generatedIdForEdge(channelChain[channelChain.length - 1], target),
-      source: generateIdForNode(channelChain[channelChain.length - 1]),
-      target: generateIdForNode(target),
-      label: ['commands', 'queries'].includes(source.collection) ? 'accepts' : 'consumes',
-      data: { customColor: getColorFromString(source.data.id) },
-    })
+    withReceivesText(
+      createEdge({
+        id: generatedIdForEdge(channelChain[channelChain.length - 1], target),
+        source: generateIdForNode(channelChain[channelChain.length - 1]),
+        target: generateIdForNode(target),
+        label: ['commands', 'queries'].includes(source.collection) ? 'accepts' : 'consumes',
+        data: { customColor: getColorFromString(source.data.id) },
+      }),
+      target,
+      source
+    )
   );
 
   return { nodes, edges };
@@ -374,14 +381,18 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
     for (const { resource: producer } of producers) {
       addResourceNode(producer);
       addEdge(
-        createEdge({
-          id: generatedIdForEdge(producer, message),
-          source: generateIdForNode(producer),
-          target: messageNodeId,
-          label: getEdgeLabelForServiceAsTarget(message),
-          // A message edge, which "Simulate messages" animates (as on a message's diagram)
-          data: { customColor: getColorFromString(message.data.id) },
-        })
+        withSendsText(
+          createEdge({
+            id: generatedIdForEdge(producer, message),
+            source: generateIdForNode(producer),
+            target: messageNodeId,
+            label: getEdgeLabelForServiceAsTarget(message),
+            // A message edge, which "Simulate messages" animates (as on a message's diagram)
+            data: { customColor: getColorFromString(message.data.id) },
+          }),
+          producer,
+          message
+        )
       );
     }
 
@@ -400,19 +411,18 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
     }
   }
 
-  // One edge per consumer, labelled with the message when there is only one
+  // One edge per consumer, labelled with the message when there is only one (in the words of the consumer's receives
+  // entry for it, when it gives some)
   for (const { sourceChannel, consumer, messages } of messagesByConsumer.values()) {
     addResourceNode(consumer);
-    addEdge(
-      createEdge({
-        id: generatedIdForEdge(sourceChannel, consumer),
-        source: generateIdForNode(sourceChannel),
-        target: generateIdForNode(consumer),
-        label:
-          messages.length === 1 ? getEdgeLabelForMessageAsSource(messages[0], true) : `consumes ${messages.length}\nmessages`,
-        data: { customColor: getColorFromString(sourceChannel.data.id) },
-      })
-    );
+    const edge = createEdge({
+      id: generatedIdForEdge(sourceChannel, consumer),
+      source: generateIdForNode(sourceChannel),
+      target: generateIdForNode(consumer),
+      label: messages.length === 1 ? getEdgeLabelForMessageAsSource(messages[0], true) : `consumes ${messages.length}\nmessages`,
+      data: { customColor: getColorFromString(sourceChannel.data.id) },
+    });
+    addEdge(messages.length === 1 ? withReceivesText(edge, consumer, messages[0]) : edge);
   }
 
   // Channels this channel routes messages on to

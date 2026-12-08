@@ -230,6 +230,40 @@ describe('canvasFromVisualiser', () => {
     });
   });
 
+  it("keeps a connection's description (e.g. from a service's sends entry), alongside its label and route", () => {
+    const { nodes, edges } = canvasFromVisualiser({
+      ...snapshot,
+      edges: [
+        {
+          source: 'OrderService-1.0.0',
+          target: 'OrderPlaced-1.0.0',
+          label: 'emits on checkout',
+          description: 'Published once the basket is paid for',
+          route,
+        },
+      ],
+    });
+    expect(edges).toEqual([
+      {
+        from: 'OrderService-1.0.0',
+        to: 'OrderPlaced-1.0.0',
+        label: 'emits on checkout',
+        description: 'Published once the basket is paid for',
+        route,
+      },
+    ]);
+    const { content, errors } = planCanvas(nodes, edges, catalog);
+    expect(errors).toEqual([]);
+
+    const doc = new Y.Doc();
+    addCanvasContent(doc, content);
+    const edge = [...getCanvasMaps(doc).edges.values()].find((candidate) => candidate.label === 'emits on checkout')!;
+
+    expect(edge.data?.description).toBe('Published once the basket is paid for');
+    // Routed as well, keeping the description
+    expect(edge.data?.route).toBeDefined();
+  });
+
   describe("the diagram's levels", () => {
     // Level 1 of the Orders domain: its Checkout system as a card (a container on level 3), and Billing
     const level1 = {
