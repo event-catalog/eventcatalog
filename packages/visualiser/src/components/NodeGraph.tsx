@@ -1941,6 +1941,10 @@ const NodeGraphBuilder = ({
           data: {
             flowName: flowData.flow?.name || flowData.flow?.data?.name,
             version: flowData.flow?.version || flowData.flow?.data?.version,
+            // Still in the annotations the step was in, so their boxes go around the expanded sub-flow
+            ...(flowData.annotations
+              ? { annotations: flowData.annotations }
+              : {}),
             __preExpansion: {
               node,
               edges: preExpansionEdges,

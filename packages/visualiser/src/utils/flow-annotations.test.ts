@@ -186,6 +186,21 @@ describe("laying out annotations", () => {
     ]);
   });
 
+  it("keeps an expanded sub-flow (a step with steps inside it) in the annotation its step was in", () => {
+    const nodes = addAnnotationLayoutGroups([
+      node("1", [a]),
+      node("sub-flow", [a]),
+      { ...node("sub-flow__1"), parentId: "sub-flow" },
+    ]);
+
+    expect(nodes.map((n) => [n.id, n.parentId])).toEqual([
+      ["__flow-annotation__a", undefined],
+      ["1", "__flow-annotation__a"],
+      ["sub-flow", "__flow-annotation__a"],
+      ["sub-flow__1", "sub-flow"],
+    ]);
+  });
+
   it("returns the same nodes when there are no annotations", () => {
     const nodes = [node("1"), node("2")];
     expect(addAnnotationLayoutGroups(nodes)).toBe(nodes);

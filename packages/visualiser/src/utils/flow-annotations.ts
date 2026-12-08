@@ -145,11 +145,7 @@ const LAYOUT_GROUP_PADDING = "[top=48,left=36,bottom=36,right=36]";
  * already (e.g. a swimlane).
  */
 export function addAnnotationLayoutGroups(nodes: Node[]): Node[] {
-  // Only steps: not the groups they're in (a swimlane, an expanded sub-flow)
-  const groupIds = new Set(nodes.map((node) => node.parentId));
-  const groups = getFlowAnnotationGroups(
-    nodes.filter((node) => !groupIds.has(node.id)),
-  );
+  const groups = getFlowAnnotationGroups(nodes);
   if (groups.length === 0) return nodes;
   const parents = nestAnnotationGroups(groups);
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
