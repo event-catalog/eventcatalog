@@ -2988,7 +2988,7 @@
       "version": "1.0.0",
       "name": "Checkout Saga",
       "contentPath": "domains/Ordering/systems/checkout-system/flows/CheckoutSaga/index.mdx",
-      "contentHash": "sha256:5d22c06fda75bcb53ede4bd5860252bfc4ce58a3e015386c1895295ee61999d7",
+      "contentHash": "sha256:66ccc73cb7fe7d8edcd698bea516220ba71d8d2cd599a8f5649c0b8cc5adc007",
       "owners": ["ordering-platform"],
       "references": [
         {
@@ -3007,8 +3007,28 @@
           "version": "1.0.0"
         },
         {
+          "kind": "service",
+          "id": "fraud-api",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "fraud-check-passed",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "fraud-check-failed",
+          "version": "1.0.0"
+        },
+        {
           "kind": "message",
           "id": "reserve-inventory",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "inventory-service",
           "version": "1.0.0"
         },
         {
@@ -3017,8 +3037,38 @@
           "version": "1.0.0"
         },
         {
+          "kind": "service",
+          "id": "payment-api",
+          "version": "1.0.0"
+        },
+        {
           "kind": "message",
           "id": "create-order",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "order-service",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-created",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-confirmed",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-cancelled",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "notification-service",
           "version": "1.0.0"
         }
       ]
