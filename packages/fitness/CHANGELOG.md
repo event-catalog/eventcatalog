@@ -1,5 +1,12 @@
 # @eventcatalog/fitness
 
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [b50344d]
+  - @eventcatalog/sdk@2.33.2
+
 ## 0.1.5
 
 ### Patch Changes
