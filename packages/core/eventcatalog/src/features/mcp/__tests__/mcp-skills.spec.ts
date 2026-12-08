@@ -114,6 +114,28 @@ describe('readSkills', () => {
     ]);
   });
 
+  it('when a skill has frontmatter in another language (for example ---javascript), it is not run and the skill is left out', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writeFile(
+      'handle-refunds/SKILL.md',
+      '---javascript\n(globalThis.skillFrontmatterRan = true, { name: "handle-refunds", description: "Refunds." })\n---\n'
+    );
+
+    expect(readSkills(skillsDirectory)).toEqual([]);
+    expect((globalThis as { skillFrontmatterRan?: boolean }).skillFrontmatterRan).toBeUndefined();
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      '[mcp] Skill left out: handle-refunds/SKILL.md has invalid frontmatter: it must start with YAML frontmatter between --- lines',
+    ]);
+  });
+
+  it('reads frontmatter with Windows line endings', () => {
+    writeFile('handle-refunds/SKILL.md', '---\r\nname: handle-refunds\r\ndescription: Refunds.\r\n---\r\n\r\n# Refunds\r\n');
+
+    expect(readSkills(skillsDirectory).map((skill) => skill.frontmatter)).toEqual([
+      { name: 'handle-refunds', description: 'Refunds.' },
+    ]);
+  });
+
   it('when a skill is larger than 16 MiB, it is left out without its files being read', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     writeFile('handle-refunds/SKILL.md', refundsSkill);

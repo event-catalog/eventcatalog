@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import matter from 'gray-matter';
 import yaml from 'js-yaml';
 import { z } from 'zod';
 import { ProtocolError, ProtocolErrorCode, type McpServer } from '@modelcontextprotocol/server';
@@ -32,12 +31,21 @@ const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;
 
+/** YAML frontmatter: a `---` line, the YAML, then a closing `---` line. Nothing may follow the opening dashes */
+const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+
 /**
- * Frontmatter is parsed with the JSON schema, so values stay as written: an unquoted date stays a string instead of
- * becoming a Date (the extension sends the frontmatter as a verbatim copy)
+ * Reads the frontmatter of a SKILL.md as YAML only. Skills can come from other catalogs (federation), so this does not
+ * use gray-matter: it picks a parser from the text after the opening dashes, and `---javascript` runs the frontmatter
+ * with eval. The JSON schema also keeps values as written: an unquoted date stays a string instead of becoming a Date
+ * (the extension sends the frontmatter as a verbatim copy).
  */
-const matterOptions = {
-  engines: { yaml: (source: string) => (yaml.load(source, { schema: yaml.JSON_SCHEMA }) ?? {}) as object },
+export const parseSkillFrontmatter = (content: string): Record<string, unknown> => {
+  const match = content.match(FRONTMATTER);
+  if (!match) throw new Error('it must start with YAML frontmatter between --- lines');
+  const data = yaml.load(match[1], { schema: yaml.JSON_SCHEMA }) ?? {};
+  if (typeof data !== 'object' || Array.isArray(data)) throw new Error('the frontmatter must be a YAML mapping');
+  return data as Record<string, unknown>;
 };
 
 const TEXT_MIME_TYPES: Record<string, string> = {
@@ -160,7 +168,7 @@ const readSkillFiles = (skillDirectory: string, filePaths: string[]): ReadSkillR
 
   let frontmatter: Record<string, unknown>;
   try {
-    frontmatter = matter(fs.readFileSync(path.join(skillDirectory, 'SKILL.md'), 'utf-8'), matterOptions as any).data;
+    frontmatter = parseSkillFrontmatter(fs.readFileSync(path.join(skillDirectory, 'SKILL.md'), 'utf-8'));
   } catch (error) {
     return { error: `${directoryName}/SKILL.md has invalid frontmatter: ${(error as Error).message}` };
   }
