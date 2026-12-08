@@ -1,6 +1,9 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-const domain = {
+const domain: { id: string; collection: string; filePath?: string; data: any } = {
   id: 'payments-1.0.0',
   collection: 'domains',
   data: { id: 'payments', version: '1.0.0', name: 'Payments', services: [{ id: 'payment-service' }] },
@@ -57,6 +60,7 @@ vi.mock('@modelcontextprotocol/server', () => ({
     return {
       registerTool: vi.fn(),
       registerResource: vi.fn(),
+      server: { registerCapabilities: vi.fn(), setRequestHandler: vi.fn() },
       connect: vi.fn(),
     };
   }),
@@ -185,4 +189,61 @@ describe('scoped MCP routes', () => {
       expect(response.status).toBe(200);
     }
   );
+
+  describe('when the domain publishes skills', () => {
+    let catalogDirectory: string;
+
+    const publishSkill = () => {
+      catalogDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eventcatalog-scoped-skills-'));
+      const skillDirectory = path.join(catalogDirectory, 'domains/Payments/skills/handle-refunds');
+      fs.mkdirSync(skillDirectory, { recursive: true });
+      fs.writeFileSync(path.join(catalogDirectory, 'domains/Payments/index.mdx'), '---\nid: payments\n---\n');
+      fs.writeFileSync(
+        path.join(skillDirectory, 'SKILL.md'),
+        '---\nname: handle-refunds\ndescription: How the Payments team handles refunds.\n---\n'
+      );
+      vi.stubEnv('PROJECT_DIR', catalogDirectory);
+      domain.filePath = 'domains/Payments/index.mdx';
+    };
+
+    afterEach(() => {
+      delete domain.filePath;
+      vi.unstubAllEnvs();
+      fs.rmSync(catalogDirectory, { recursive: true, force: true });
+    });
+
+    it('lists the skills in the health metadata', async () => {
+      publishSkill();
+      const { ALL } = await import('../mcp-server');
+      const response = await ALL({ request: new Request('http://localhost:4321/docs/mcp/domains/payments') } as any);
+
+      await expect(response.json()).resolves.toEqual(expect.objectContaining({ skills: ['skill://handle-refunds/SKILL.md'] }));
+    });
+
+    it('tells the model about the skills in the server instructions', async () => {
+      publishSkill();
+      const { ALL } = await import('../mcp-server');
+      const { McpServer } = await import('@modelcontextprotocol/server');
+      await ALL({
+        request: new Request('http://localhost:4321/docs/mcp/domains/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+        }),
+      } as any);
+
+      const { instructions } = vi.mocked(McpServer).mock.calls.at(-1)![1] as { instructions: string };
+      expect(instructions).toContain('The Payments domain publishes skills');
+      expect(instructions).toContain(
+        '- handle-refunds (skill://handle-refunds/SKILL.md): How the Payments team handles refunds.'
+      );
+    });
+  });
+
+  it('does not list skills in the health metadata when the domain publishes none', async () => {
+    const { ALL } = await import('../mcp-server');
+    const response = await ALL({ request: new Request('http://localhost:4321/docs/mcp/domains/payments') } as any);
+
+    expect(await response.json()).not.toHaveProperty('skills');
+  });
 });

@@ -9,6 +9,7 @@ import { getCollection } from 'astro:content';
 import { createMcpAuthErrorResponse, validateMcpRequest } from './mcp-auth';
 import { createScopedCatalogTools } from './mcp-scoped-tools';
 import { McpScopeNotFoundError, resolveMcpScope, type McpScope, type McpScopeKind } from './mcp-scope';
+import { getScopeSkills, getSkillsInstructions, registerSkills, type Skill } from './mcp-skills';
 import { getArchitectureDiagramView } from '@utils/node-graphs/architecture-diagram';
 import type {
   ArchitectureDiagramCollection,
@@ -118,7 +119,7 @@ const readOnlyAnnotations = {
 const optionalVersion = (resource: string) =>
   z.string().optional().describe(`The version of the ${resource}. Omit it (or pass "latest") to use the latest version.`);
 
-function getServerInstructions(scope?: McpScope) {
+function getServerInstructions(scope?: McpScope, skills: Skill[] = []) {
   return [
     'EventCatalog documents an event-driven architecture: domains, systems, services, agents, the messages they exchange (events, commands, queries), channels, flows, entities, data products, schemas, owners (teams and users) and custom documentation.',
     ...(scope
@@ -141,6 +142,7 @@ function getServerInstructions(scope?: McpScope) {
       : [
           'Use findResourcesByOwner, getTeam and getUser to find who owns something and how to contact them. Guides, runbooks and architecture notes live in custom documentation: use searchCustomDocs, then getCustomDoc.',
         ]),
+    ...(scope && skills.length > 0 ? [getSkillsInstructions(skills, scope)] : []),
   ].join('\n');
 }
 
@@ -149,12 +151,13 @@ function createMcpServer(
   scope: McpScope | undefined,
   { catalogUrl, userAgent, canvases = !scope && isCanvasEnabled() }: McpServerOptions
 ) {
+  const skills = scope ? getScopeSkills(scope) : [];
   const server = new McpServer(
     {
       name: scope ? `EventCatalog MCP Server — ${scope.name} ${scope.ref.kind}` : 'EventCatalog MCP Server',
       version: MCP_SERVER_VERSION,
     },
-    { instructions: getServerInstructions(scope) }
+    { instructions: getServerInstructions(scope, skills) }
   );
 
   const tools = scope ? createScopedCatalogTools(scope) : catalogTools;
@@ -875,6 +878,9 @@ function createMcpServer(
     );
   }
 
+  // Skills the domain or system publishes (Skills over MCP)
+  registerSkills(server, skills);
+
   // Collaborative canvases (when the collaboration server runs in this process)
   if (canvases) registerCanvasTools(server, { catalogUrl, userAgent });
 
@@ -1007,6 +1013,7 @@ const handleGetRequest = async (c: Context, kind?: McpScopeKind) => {
 
   try {
     const scope = await resolveRequestScope(c, kind);
+    const skills = scope ? getScopeSkills(scope) : [];
     return c.json({
       name: scope ? `EventCatalog MCP Server — ${scope.name} ${scope.ref.kind}` : 'EventCatalog MCP Server',
       version: MCP_SERVER_VERSION,
@@ -1017,6 +1024,7 @@ const handleGetRequest = async (c: Context, kind?: McpScopeKind) => {
         : [...globalBuiltInTools, ...(isCanvasEnabled() ? CANVAS_TOOL_NAMES : []), ...extendedToolNames],
       extendedTools: !scope && extendedToolNames.length > 0 ? extendedToolNames : undefined,
       resources: getMcpResourceUris(scope),
+      ...(skills.length > 0 && { skills: skills.map((skill) => skill.uri) }),
     });
   } catch (error) {
     if (error instanceof McpScopeNotFoundError) return createScopeNotFoundResponse(error);
