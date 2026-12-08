@@ -24,6 +24,7 @@ import {
   getLatestVersionInCollectionById,
   createVersionedMap,
   findInMap,
+  isCurrentVersion,
 } from '@utils/collections/util';
 import type { CollectionMessageTypes } from '@types';
 import { getCommands } from '@utils/collections/commands';
@@ -205,8 +206,10 @@ const getNodesAndEdges = async ({
     type: message.collection,
   });
 
-  const producers = (message.data.producers as ProducerConsumerResource[]) || [];
-  const consumers = (message.data.consumers as ProducerConsumerResource[]) || [];
+  // Services are drawn at their current version, not once per archived version
+  const isDrawn = (resource: ProducerConsumerResource) => resource.collection !== 'services' || isCurrentVersion(resource);
+  const producers = ((message.data.producers as ProducerConsumerResource[]) || []).filter(isDrawn);
+  const consumers = ((message.data.consumers as ProducerConsumerResource[]) || []).filter(isDrawn);
 
   // Track nodes that are both sent and received (only service-like resources)
   const routableProducers = producers.filter(

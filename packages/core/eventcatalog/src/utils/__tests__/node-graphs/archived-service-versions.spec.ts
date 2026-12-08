@@ -1,6 +1,7 @@
 import type { CollectionKey } from 'astro:content';
 import { expect, describe, it, vi } from 'vitest';
 import { getNodesAndEdges } from '@utils/node-graphs/services-node-graph';
+import { getNodesAndEdgesForEvents } from '@utils/node-graphs/message-node-graph';
 
 const service = (id: string, version: string, filePath: string, data: Record<string, unknown>) => ({
   id: filePath,
@@ -26,6 +27,8 @@ const mockServices = [
   service('ShippingService', '2.0.0', 'services/ShippingService/versioned/2.0.0/index.mdx', {
     receives: [{ id: 'OrderPlaced' }],
   }),
+  // A current service whose folder name contains "versioned" but is not an archived version
+  service('AuditService', '1.0.0', 'services/UnversionedAuditService/index.mdx', { receives: [{ id: 'OrderPlaced' }] }),
 ];
 
 const mockEvents = ['OrderPlaced', 'PaymentTaken'].map((id) => ({
@@ -62,7 +65,19 @@ describe('Services NodeGraph with archived versions of other services', () => {
     // @ts-ignore
     const { nodes } = await getNodesAndEdges({ id: 'OrderService', version: '1.0.0', renderAllEdges: true });
 
-    expect(serviceNodeIds(nodes)).toEqual(['OrderService-1.0.0', 'PaymentService-2.0.0', 'ShippingService-3.0.0']);
+    expect(serviceNodeIds(nodes)).toEqual([
+      'AuditService-1.0.0',
+      'OrderService-1.0.0',
+      'PaymentService-2.0.0',
+      'ShippingService-3.0.0',
+    ]);
+  });
+
+  it('draws a current service whose folder name contains "versioned", as it is not an archived version', async () => {
+    // @ts-ignore
+    const { nodes } = await getNodesAndEdges({ id: 'OrderService', version: '1.0.0', renderAllEdges: true });
+
+    expect(serviceNodeIds(nodes)).toContain('AuditService-1.0.0');
   });
 
   it('still draws an archived version of a service when that version is the one being viewed', async () => {
@@ -71,5 +86,19 @@ describe('Services NodeGraph with archived versions of other services', () => {
 
     expect(serviceNodeIds(nodes)).toContain('PaymentService-1.0.0');
     expect(serviceNodeIds(nodes)).not.toContain('PaymentService-2.0.0');
+  });
+});
+
+describe('Message NodeGraph with archived versions of services', () => {
+  it('draws the producers and consumers of a message once, at their current version, not once per archived version', async () => {
+    // @ts-ignore
+    const { nodes } = await getNodesAndEdgesForEvents({ id: 'OrderPlaced', version: '1.0.0' });
+
+    expect(serviceNodeIds(nodes)).toEqual([
+      'AuditService-1.0.0',
+      'OrderService-1.0.0',
+      'PaymentService-2.0.0',
+      'ShippingService-3.0.0',
+    ]);
   });
 });

@@ -26,7 +26,7 @@ const generateIdForAgentToolNode = (
   tool: { name: string; type: string }
 ) => `${generateIdForNode(agent)}-tool-${sanitizeToolId(`${tool.name}-${tool.type}`)}`;
 
-import { findMatchingNodes, findInMap, createVersionedMap } from '@utils/collections/util';
+import { findMatchingNodes, findInMap, createVersionedMap, isCurrentVersion } from '@utils/collections/util';
 import { MarkerType, type Node, type Edge } from '@xyflow/react';
 import type { CollectionMessageTypes } from '@types';
 import { getNodesAndEdgesForConsumedMessage, getNodesAndEdgesForProducedMessage } from './message-node-graph';
@@ -191,7 +191,8 @@ export const getNodesAndEdges = async ({
     getCollection('containers'),
   ]);
 
-  const services = allServices.filter((s) => !s.filePath?.includes('versioned'));
+  // Other services are drawn at their current version, not once per archived version
+  const services = allServices.filter(isCurrentVersion);
   const resources = collection === 'agents' ? agents : allServices;
   const service = resources.find((service) => service.data.id === id && service.data.version === version);
 
