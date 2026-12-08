@@ -141,6 +141,23 @@ steps:
     message:
       id: order-cancelled
       version: 1.0.0
+
+annotations:
+  - title: Cart
+    description: "The cart is priced and locked here. What happens next belongs to Ordering."
+    color: blue
+    steps: [checkout_cart_command, cart_api, cart_checked_out]
+  - title: Checkout saga
+    description: "Summarised here. The Checkout Saga flow shows each step and how failures are undone."
+    steps: [checkout_api, checkout_orchestrator, reserve_inventory, authorize_payment]
+  - title: Order creation
+    description: "Only reached once stock is held and payment is authorized."
+    color: green
+    steps: [create_order, order_service, order_created]
+  - title: Failure path
+    description: "A declined payment cancels the order and releases the stock that was held."
+    color: orange
+    steps: [checkout_failed, order_cancelled]
 ---
 
 ## Overview

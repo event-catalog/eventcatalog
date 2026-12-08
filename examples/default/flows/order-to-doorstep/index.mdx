@@ -704,6 +704,59 @@ steps:
       icon: ArrowUturnLeftIcon
       type: Outcome
       summary: The item is back in the warehouse, the customer is refunded and their loyalty points are reversed.
+
+annotations:
+  - title: Browse and basket
+    description: "Read-only until the first item is added. Search and the cart are separate systems, so a search outage never empties a basket."
+    color: blue
+    steps: [shopper, search_products, search_api, add_item_to_cart, cart_api_add]
+  - title: Sign in
+    description: "Guests can browse and fill a basket. A valid session is only needed from checkout onwards."
+    color: gray
+    steps: [authenticate_customer, oauth_api, customer_authenticated]
+  - title: Pricing
+    description: "Prices and promotions are looked up again at checkout, so the total is never based on what the basket showed earlier."
+    color: purple
+    steps: [get_product, product_api, calculate_discount, promotion_service, discount_calculated]
+  - title: Stock check
+    description: "Stock is held, not taken. The hold is released if the checkout is aborted."
+    color: teal
+    steps: [reserve_inventory, inventory_service, inventory_reserved, inventory_unavailable]
+  - title: Payment
+    description: "Asynchronous from here on: the result arrives by webhook, so the saga waits for an event rather than a response."
+    steps: [authorize_payment, payment_api, payment_requested, fraud_api, fraud_check_passed, fraud_check_failed, stripe_payments_api, stripe_webhook_endpoint, payment_succeeded, payment_failed]
+  - title: Fraud screening
+    description: "Runs before the card is charged. A high-risk result ends the checkout without contacting the card provider."
+    color: red
+    steps: [fraud_api, fraud_check_passed, fraud_check_failed]
+  - title: Checkout aborted
+    description: "Every failure ends here. The Order Cancellation flow undoes whatever had already happened."
+    color: orange
+    steps: [cancel_order_flow, order_not_placed]
+  - title: Pick and pack
+    description: "Starts as soon as the order is confirmed, in parallel with the confirmation email and loyalty points."
+    color: green
+    steps: [warehouse_service, picking_worker, order_packed, order_ready_for_shipping]
+  - title: Delivery
+    description: "Handed to an outside carrier. Status from here comes from their tracking updates, not from our own systems."
+    color: blue
+    steps: [create_shipment, carrier_adapter, carrier_tracking_api, shipment_created, shipment_delivered, shipment_failed]
+  - title: Needs a person
+    description: "Failed deliveries are not retried automatically. Customer support decides what happens next."
+    color: pink
+    steps: [delivery_exception, notification_service_delay]
+  - title: Reviews
+    description: "Optional, and only offered once the order is completed."
+    color: purple
+    steps: [submit_review, review_api, review_submitted, rating_aggregator, rating_updated]
+  - title: Returns
+    description: "The whole return, from the request to the points being taken back."
+    color: gray
+    steps: [request_return, returns_api, return_requested, returns_processor, return_approved, payment_worker_refund, refund_requested, stripe_refund, refund_processed, loyalty_service_reverse, loyalty_points_reversed, return_complete]
+  - title: Refund
+    description: "Only starts once the returned item has been inspected and approved."
+    color: red
+    steps: [payment_worker_refund, refund_requested, stripe_refund, refund_processed]
 ---
 
 ## Overview

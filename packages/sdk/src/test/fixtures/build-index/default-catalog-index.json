@@ -2988,7 +2988,7 @@
       "version": "1.0.0",
       "name": "Checkout Saga",
       "contentPath": "domains/Ordering/systems/checkout-system/flows/CheckoutSaga/index.mdx",
-      "contentHash": "sha256:5d22c06fda75bcb53ede4bd5860252bfc4ce58a3e015386c1895295ee61999d7",
+      "contentHash": "sha256:1d22325b9e9afbd2c5e017880c44b4f755618a0ca6fe6f07c51d24ef1b4b7589",
       "owners": ["ordering-platform"],
       "references": [
         {
@@ -3007,8 +3007,28 @@
           "version": "1.0.0"
         },
         {
+          "kind": "service",
+          "id": "fraud-api",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "fraud-check-passed",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "fraud-check-failed",
+          "version": "1.0.0"
+        },
+        {
           "kind": "message",
           "id": "reserve-inventory",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "inventory-service",
           "version": "1.0.0"
         },
         {
@@ -3017,8 +3037,38 @@
           "version": "1.0.0"
         },
         {
+          "kind": "service",
+          "id": "payment-api",
+          "version": "1.0.0"
+        },
+        {
           "kind": "message",
           "id": "create-order",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "order-service",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-created",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-confirmed",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "message",
+          "id": "order-cancelled",
+          "version": "1.0.0"
+        },
+        {
+          "kind": "service",
+          "id": "notification-service",
           "version": "1.0.0"
         }
       ]
@@ -3029,7 +3079,7 @@
       "version": "1.0.0",
       "name": "Order Cancellation",
       "contentPath": "domains/Ordering/systems/order-management-system/flows/OrderCancellation/index.mdx",
-      "contentHash": "sha256:0db604e655dee81b049ea49960ecf48d82d92b1fdc191e0ead704ecfd60b34d5",
+      "contentHash": "sha256:41cb06ce2a58816e891d2ea16dd0e1eab4b3b64b5096651ab950b8a021f9e140",
       "owners": ["ordering-platform"],
       "references": [
         {
@@ -3059,7 +3109,7 @@
       "version": "1.0.0",
       "name": "Order to Doorstep",
       "contentPath": "flows/order-to-doorstep/index.mdx",
-      "contentHash": "sha256:cf1be6f31313c67299e485d24ce1016d5963d30b4e5dcdc0a0a1eaf3fa704d1f",
+      "contentHash": "sha256:370031d7a9c41c11df8e31565175d25f30b1b03f38908f61dfb7e9dbde966c73",
       "owners": ["ordering-platform"],
       "references": [
         {
@@ -3410,7 +3460,7 @@
       "version": "1.0.0",
       "name": "Place an Order",
       "contentPath": "domains/Ordering/flows/PlaceAnOrder/index.mdx",
-      "contentHash": "sha256:a0bc2d64cfce55a17ae5118c25c7b227cf83558a0d3bfae0bb20c4543d1e4506",
+      "contentHash": "sha256:cd96cbdde221cd70cbab4e5d7195e17dcf115b70a0d48bd7983d1a376d9f68d9",
       "owners": ["ordering-platform"],
       "references": [
         {
@@ -3476,7 +3526,7 @@
       "version": "1.0.0",
       "name": "Product Launch",
       "contentPath": "flows/product-launch/index.mdx",
-      "contentHash": "sha256:f5939074e366f1d24eed223c304ad2eff937ddb2d025c8c2f3cb8714b8d3a0e3",
+      "contentHash": "sha256:8f39440bfc8db5f5e004c5e61aadb4b4a8fdb68ace7989b23fc98fa231616740",
       "owners": ["product-platform"],
       "references": [
         {
@@ -3617,7 +3667,7 @@
       "version": "1.0.0",
       "name": "Product Search Indexing",
       "contentPath": "domains/Catalog/systems/search-system/flows/ProductSearchIndexing/index.mdx",
-      "contentHash": "sha256:eea8987eca0408e6a4cc53f8f4d5379946b9902c1ab7dfe779135c1bbb4a5cfd",
+      "contentHash": "sha256:7e2ff77fde7d85124ab0ab26561e7da2736a3d9df162c1221de7ebe918d15eb9",
       "owners": ["search-platform"],
       "references": [
         {
@@ -3666,7 +3716,7 @@
       "version": "1.0.0",
       "name": "Review Submission",
       "contentPath": "domains/Reviews/flows/review-submission/index.mdx",
-      "contentHash": "sha256:e7d5a4ba77445cd62c68fca3b6c3643295bc2c572a0a9dc79d92ac185aac7ad5",
+      "contentHash": "sha256:1f5e7c54f68a839c80001bb359dc5afa383b820183d5a55099999027a64f14ef",
       "owners": ["reviews-platform"],
       "references": [
         {

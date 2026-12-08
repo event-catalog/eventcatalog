@@ -31,13 +31,62 @@ steps:
       id: checkout-orchestrator
       version: 1.0.0
     next_step:
+      id: fraud_api
+      label: Score the order
+
+  - id: fraud_api
+    title: Fraud API
+    service:
+      id: fraud-api
+      version: 1.0.0
+    next_steps:
+      - id: fraud_passed
+        label: Low risk
+      - id: fraud_failed
+        label: High risk
+
+  - id: fraud_passed
+    title: Fraud Check Passed
+    message:
+      id: fraud-check-passed
+      version: 1.0.0
+    next_step:
       id: reserve_inventory
       label: Step 1 — reserve inventory
+
+  - id: fraud_failed
+    title: Fraud Check Failed
+    message:
+      id: fraud-check-failed
+      version: 1.0.0
+    next_step:
+      id: manual_review
+      label: Queue for review
+
+  - id: manual_review
+    title: Fraud analyst
+    actor:
+      name: Fraud analyst
+      summary: Reviews high-risk orders in the back office and approves or rejects them.
+    next_steps:
+      - id: reserve_inventory
+        label: Approved
+      - id: compensate_release
+        label: Rejected
 
   - id: reserve_inventory
     title: Reserve Inventory
     message:
       id: reserve-inventory
+      version: 1.0.0
+    next_step:
+      id: inventory_service
+      label: Handled by
+
+  - id: inventory_service
+    title: Inventory Service
+    service:
+      id: inventory-service
       version: 1.0.0
     next_steps:
       - id: authorize_payment
@@ -50,11 +99,47 @@ steps:
     message:
       id: authorize-payment
       version: 1.0.0
+    next_step:
+      id: payment_api
+      label: Handled by
+
+  - id: payment_api
+    title: Payment API
+    service:
+      id: payment-api
+      version: 1.0.0
+    next_step:
+      id: stripe
+      label: Create payment intent
+
+  - id: stripe
+    title: Stripe
+    externalSystem:
+      name: Stripe
+      summary: Card payments provider. Holds the funds until the order ships.
+      url: https://stripe.com
     next_steps:
       - id: create_order
         label: Authorized
+      - id: retry_payment
+        label: Declined or timed out
+
+  - id: retry_payment
+    title: Retry payment
+    custom:
+      title: Retry payment
+      color: orange
+      icon: ArrowPathIcon
+      type: Policy
+      summary: Waits with exponential backoff (2s, 8s, 30s) and tries again, up to three times.
+      properties:
+        attempts: 3
+        backoff: exponential
+    next_steps:
+      - id: authorize_payment
+        label: Try again
       - id: compensate_release
-        label: Declined
+        label: Retries exhausted
 
   - id: create_order
     title: Create Order
@@ -62,8 +147,37 @@ steps:
       id: create-order
       version: 1.0.0
     next_step:
-      id: saga_complete
-      label: Order created
+      id: order_service
+      label: Handled by
+
+  - id: order_service
+    title: Order Service
+    service:
+      id: order-service
+      version: 1.0.0
+    next_step:
+      id: order_created
+      label: Publishes
+
+  - id: order_created
+    title: Order Created
+    message:
+      id: order-created
+      version: 1.0.0
+    next_step:
+      id: order_confirmed
+      label: Once stock and payment are confirmed
+
+  - id: order_confirmed
+    title: Order Confirmed
+    message:
+      id: order-confirmed
+      version: 1.0.0
+    next_steps:
+      - id: saga_complete
+        label: Saga ends
+      - id: notification_service
+        label: Notify shopper
 
   - id: saga_complete
     title: Saga complete
@@ -72,7 +186,7 @@ steps:
       color: green
       icon: CheckCircleIcon
       type: Outcome
-      summary: Inventory reserved, payment authorized and order created. The saga succeeds.
+      summary: Fraud screened, inventory reserved, payment authorized and order created. The saga succeeds.
 
   - id: compensate_release
     title: Compensate
@@ -84,6 +198,70 @@ steps:
       summary: A step failed. The orchestrator releases any reservation and voids any authorization, then aborts the saga without creating an order.
       properties:
         actions: 'release reservation, void authorization'
+    next_step:
+      id: order_cancelled
+      label: Publishes
+
+  - id: order_cancelled
+    title: Order Cancelled
+    message:
+      id: order-cancelled
+      version: 1.0.0
+    next_step:
+      id: notification_service
+      label: Notify shopper
+
+  - id: notification_service
+    title: Notification Service
+    service:
+      id: notification-service
+      version: 1.0.0
+    next_step:
+      id: shopper
+      label: Email and push
+
+  - id: shopper
+    title: Shopper
+    actor:
+      name: Shopper
+      summary: Gets an order confirmation, or an email saying the order couldn't be placed and they weren't charged.
+
+annotations:
+  - title: Entry point
+    description: "The cart's checkout event is turned into a saga by the Checkout API, which hands it to the orchestrator and returns 202 straight away."
+    color: blue
+    steps: [cart_checked_out, checkout_api, orchestrator]
+  - title: Fraud screening
+    description: "Every order is scored before anything is reserved. Scores above 0.8 go to a person rather than being rejected outright."
+    color: purple
+    steps: [fraud_api, fraud_passed, fraud_failed]
+  - title: Human in the loop
+    description: "Analysts have 4 hours to decide. Undecided orders are rejected automatically, so the saga never waits forever."
+    color: pink
+    steps: [manual_review]
+  - title: Inventory reservation
+    description: "Stock is held for 15 minutes. If payment hasn't been authorized by then, the reservation expires on its own."
+    color: teal
+    steps: [reserve_inventory, inventory_service]
+  - title: Payment with retries
+    description: "Declines and timeouts are retried with backoff. Each attempt reuses the same idempotency key, so a customer is never charged twice."
+    steps: [authorize_payment, payment_api, stripe, retry_payment]
+  - title: PCI scope
+    description: "Card data only ever passes through these two. Changes here need a security review."
+    color: red
+    steps: [payment_api, stripe]
+  - title: Order creation
+    description: "Only reached once fraud, stock and payment have all passed."
+    color: green
+    steps: [create_order, order_service, order_created, order_confirmed]
+  - title: Compensation
+    description: "Reached from any failed step. Undoes only what already happened, so it's safe to run more than once."
+    color: orange
+    steps: [compensate_release, order_cancelled]
+  - title: Customer comms
+    description: "One notification per outcome, sent once the saga has finished either way."
+    color: gray
+    steps: [notification_service, shopper]
 ---
 
 ## Overview
@@ -94,8 +272,10 @@ The **Checkout Saga** is the heart of the [[system|checkout-system]]. It coordin
 
 ## Steps
 
-1. **Reserve inventory** — [[command|reserve-inventory]] holds stock for the cart's items.
-2. **Authorize payment** — [[command|authorize-payment]] places a hold on the order total.
-3. **Create order** — [[command|create-order]] persists the order in the [[system|order-management-system]].
+1. **Screen for fraud** — [[service|fraud-api]] scores the order. High-risk orders go to a fraud analyst.
+2. **Reserve inventory** — [[command|reserve-inventory]] holds stock for the cart's items.
+3. **Authorize payment** — [[command|authorize-payment]] places a hold on the order total through Stripe, retrying declines and timeouts up to three times.
+4. **Create order** — [[command|create-order]] persists the order in the [[system|order-management-system]].
+5. **Notify the shopper** — [[service|notification-service]] tells them how it went.
 
-If reservation or authorization fails, the orchestrator **compensates** — releasing the reservation and voiding the authorization — and aborts without creating an order.
+If screening, reservation or authorization fails, the orchestrator **compensates** — releasing the reservation and voiding the authorization — publishes [[event|order-cancelled]] and aborts without creating an order.

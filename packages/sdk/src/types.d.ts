@@ -622,8 +622,18 @@ export interface FlowStep {
   next_steps?: (string | number | { id: string | number; label?: string })[];
 }
 
+export interface FlowAnnotation {
+  title: string;
+  description?: string;
+  color?: 'gray' | 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'amber' | 'green' | 'teal';
+  /** The ids of the steps it's on */
+  steps: (string | number)[];
+}
+
 export interface Flow extends BaseSchema {
   steps: FlowStep[];
+  /** Notes pinned to some of the flow's steps, drawn as a box around them on the flow's diagram */
+  annotations?: FlowAnnotation[];
   detailsPanel?: {
     owners?: DetailPanelProperty;
     versions?: DetailPanelProperty;

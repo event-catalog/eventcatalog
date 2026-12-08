@@ -606,8 +606,8 @@ export const validateReferences = (parsedFiles: ParsedFile[], dependencies?: Cat
   return errors;
 };
 
-// Detect a flow's next steps that aren't steps in the flow (a typo would
-// otherwise just drop the arrow)
+// Detect a flow's next steps and annotated steps that aren't steps in the flow
+// (a typo would otherwise just drop the arrow, or leave a step out of its box)
 export const validateFlowSteps = (parsedFiles: ParsedFile[]): ValidationError[] => {
   const errors: ValidationError[] = [];
 
@@ -636,6 +636,22 @@ export const validateFlowSteps = (parsedFiles: ParsedFile[]): ValidationError[] 
           rule: 'refs/flow-step-exists',
         });
       }
+    });
+
+    const annotations = Array.isArray(frontmatter.annotations) ? (frontmatter.annotations as Record<string, unknown>[]) : [];
+    annotations.forEach((annotation, index) => {
+      if (!Array.isArray(annotation?.steps)) return;
+      annotation.steps.forEach((id, stepIndex) => {
+        if (stepIds.has(String(id))) return;
+        errors.push({
+          type: 'reference',
+          resource: `${file.resourceType}/${file.resourceId}`,
+          field: `annotations[${index}].steps[${stepIndex}]`,
+          message: `Annotation "${annotation.title}" is on step "${id}", but the flow has no step with that id.`,
+          file: file.relativePath,
+          rule: 'refs/flow-step-exists',
+        });
+      });
     });
   }
 

@@ -109,6 +109,20 @@ steps:
       icon: NoSymbolIcon
       type: Outcome
       summary: The review failed moderation. It is kept for audit but never shown on the storefront.
+
+annotations:
+  - title: Stored before it is screened
+    description: "The review is saved first, so nothing is lost if moderation is slow or down."
+    color: gray
+    steps: [review_api, review_database, review_submitted]
+  - title: Moderation
+    description: "Nothing is shown on the storefront until it has passed this step."
+    color: purple
+    steps: [moderation_worker, review_published, review_rejected]
+  - title: Rating update
+    description: "Only published reviews count towards the average. The cache is what the storefront reads."
+    color: green
+    steps: [rating_aggregator, rating_cache]
 ---
 
 ## Overview

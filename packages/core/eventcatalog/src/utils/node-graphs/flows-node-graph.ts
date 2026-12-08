@@ -167,6 +167,29 @@ const warnAboutMissingResource = (flow: any, step: any, hydrated: any) => {
   }
 };
 
+// The notes (`annotations`) an author pinned to the flow's steps, by step id,
+// for the diagram to draw a box around the steps each one covers
+const annotationsForSteps = (flow: any, stepIds: Set<string>) => {
+  const byStep = new Map<string, { id: string; title: string; description?: string; color?: string }[]>();
+  (flow.data.annotations ?? []).forEach((annotation: any, index: number) => {
+    const entry = {
+      id: `annotation-${index}`,
+      title: annotation.title,
+      ...(annotation.description ? { description: annotation.description } : {}),
+      ...(annotation.color ? { color: annotation.color } : {}),
+    };
+    const annotatedStepIds: string[] = annotation.steps.map(String);
+    for (const stepId of new Set(annotatedStepIds)) {
+      if (!stepIds.has(stepId)) {
+        warnOnce(flow, `annotation "${annotation.title}" is on step "${stepId}", but the flow has no step with that id.`);
+        continue;
+      }
+      byStep.set(stepId, [...(byStep.get(stepId) ?? []), entry]);
+    }
+  });
+  return byStep;
+};
+
 // Rewrite every id/source/target in a precomputed sub-flow graph with a
 // namespace prefix so inlined copies don't collide with the parent. Nested
 // `data.expandedNodes` / `data.expandedEdges` payloads are rewritten too so
@@ -176,9 +199,16 @@ const prefixGraph = (graph: { nodes: any[]; edges: any[] }, prefix: string) => {
   if (!prefix) return graph;
   const nodes = graph.nodes.map((n) => {
     const next: any = { ...n, id: `${prefix}${n.id}` };
+    // Annotations are grouped by id, so a sub-flow inlined twice draws two boxes, not one around both copies
+    if (n.data?.annotations) {
+      next.data = {
+        ...n.data,
+        annotations: n.data.annotations.map((annotation: any) => ({ ...annotation, id: `${prefix}${annotation.id}` })),
+      };
+    }
     if (n.data?.expandedNodes || n.data?.expandedEdges) {
       const nested = prefixGraph({ nodes: n.data.expandedNodes ?? [], edges: n.data.expandedEdges ?? [] }, prefix);
-      next.data = { ...n.data, expandedNodes: nested.nodes, expandedEdges: nested.edges };
+      next.data = { ...(next.data ?? n.data), expandedNodes: nested.nodes, expandedEdges: nested.edges };
     }
     return next;
   });
@@ -222,7 +252,8 @@ const buildFlowGraphInternal = (
   });
 
   steps.forEach((step: any, index: number) => warnAboutMissingResource(flow, step, hydratedSteps[index]));
-  const stepIds = new Set(steps.map((step: any) => String(step.id)));
+  const stepIds = new Set<string>(steps.map((step: any) => String(step.id)));
+  const annotationsByStep = annotationsForSteps(flow, stepIds);
 
   hydratedSteps.forEach((step: any) => {
     const node: NodeType = {
@@ -325,6 +356,9 @@ const buildFlowGraphInternal = (
     }
     if (step.externalSystem) node.data.externalSystem = { ...step.externalSystem, ...step.externalSystem.data };
     if (step.custom) node.data.custom = { ...step.custom, ...step.custom.data };
+
+    const annotations = annotationsByStep.get(String(step.id));
+    if (annotations) node.data.annotations = annotations;
 
     // Which domain, system and team the step belongs to, for swimlanes
     const resource = step.agent || step.service || step.container || step.dataProduct;

@@ -262,6 +262,39 @@ describe('validateSchema', () => {
         'steps.0.next_steps: Step "checkout" has both next_step and next_steps. Use next_step for one next step, or next_steps for several.',
       ]);
     });
+
+    it('should pass with annotations on steps, with or without a colour', () => {
+      const parsedFile = createParsedFile('flow', {
+        id: 'order-flow',
+        name: 'Order Flow',
+        version: '1.0.0',
+        steps: [
+          { id: 'checkout', title: 'Checkout' },
+          { id: 2, title: 'Pay' },
+        ],
+        annotations: [
+          { title: 'Fallback', description: 'Only when the gateway fails.', color: 'red', steps: ['checkout', 2] },
+          { title: 'Legacy', steps: [2] },
+        ],
+      });
+
+      expect(validateSchema(parsedFile)).toHaveLength(0);
+    });
+
+    it('should fail when an annotation has a colour that is not in the list, or no steps', () => {
+      const parsedFile = createParsedFile('flow', {
+        id: 'order-flow',
+        name: 'Order Flow',
+        version: '1.0.0',
+        steps: [{ id: 'checkout', title: 'Checkout' }],
+        annotations: [
+          { title: 'Fallback', color: 'chartreuse', steps: ['checkout'] },
+          { title: 'Legacy', steps: [] },
+        ],
+      });
+
+      expect(validateSchema(parsedFile).map((error) => error.field)).toEqual(['annotations.0.color', 'annotations.1.steps']);
+    });
   });
 
   describe('entity validation', () => {

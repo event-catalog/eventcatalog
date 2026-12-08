@@ -88,6 +88,20 @@ steps:
       summary: The order has already been completed and cannot be cancelled. The customer is directed to the returns process.
       properties:
         next_action: 'start a return'
+
+annotations:
+  - title: Eligibility
+    description: "Decided by the Order Service alone. An order that has already completed cannot be cancelled."
+    color: purple
+    steps: [order_service, eligibility_check, not_cancellable]
+  - title: Cancellation recorded
+    description: "The order is marked cancelled and the event published together."
+    color: orange
+    steps: [order_database, order_cancelled]
+  - title: Outside this flow
+    description: "Other systems react to Order Cancelled on their own, for example by releasing stock or refunding a payment."
+    color: gray
+    steps: [downstream_unwind]
 ---
 
 ## Overview
