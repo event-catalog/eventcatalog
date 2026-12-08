@@ -1,5 +1,20 @@
 # @eventcatalog/core
 
+## 5.21.3
+
+### Patch Changes
+
+- daaf279: fix(core): the assistant and MCP tools find a resource from its name, acronym or a differently written id
+
+  When exactly one resource matches (for example `OrdersService` for `orders-service`), the tools return it with a note giving its real id, instead of failing with a list of suggestions. `getResources` searches every collection in one call when given a search term and no collection. `getResource` gives the real version of the resources a page points at, in place of `latest`. Custom documentation tools now return a `link` for each page, so answers no longer link to pages that don't exist.
+
+- b50344d: chore(deps): update dependencies with security fixes (glob 14, @astrojs/node, rimraf, cross-spawn)
+- Updated dependencies [b50344d]
+  - @eventcatalog/sdk@2.33.2
+  - @eventcatalog/linter@1.5.1
+  - @eventcatalog/exporters@0.1.9
+  - @eventcatalog/fitness@0.1.6
+
 ## 5.21.2
 
 ### Patch Changes
