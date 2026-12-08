@@ -252,7 +252,7 @@ const buildFlowGraphInternal = (
   });
 
   steps.forEach((step: any, index: number) => warnAboutMissingResource(flow, step, hydratedSteps[index]));
-  const stepIds = new Set(steps.map((step: any) => String(step.id)));
+  const stepIds = new Set<string>(steps.map((step: any) => String(step.id)));
   const annotationsByStep = annotationsForSteps(flow, stepIds);
 
   hydratedSteps.forEach((step: any) => {
