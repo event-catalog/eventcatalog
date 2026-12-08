@@ -1,16 +1,18 @@
 import { z } from 'zod';
-import { baseSchema, detailPanelPropertySchema, pointerSchema } from './common';
+import { baseSchema, detailPanelPropertySchema, edgeSchema, pointerSchema } from './common';
 
 const systemRelationshipPointerSchema = z.object({
   id: z.string(),
   version: z.string().optional().default('latest'),
   label: z.string().optional(),
+  edge: edgeSchema.optional(),
 });
 
 const systemActorRelationshipSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
   label: z.string().optional(),
+  edge: edgeSchema.optional(),
   direction: z.enum(['inbound', 'outbound']).optional().default('inbound'),
 });
 

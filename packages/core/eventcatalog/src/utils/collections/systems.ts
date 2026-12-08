@@ -2,6 +2,7 @@ import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { hydrateServices } from '@utils/collections/hydrate-services';
 import { createVersionedMap, findInMap, isArchivedVersion } from './util';
+import { getRelationshipEdge } from '@utils/node-graphs/utils/utils';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type System = CollectionEntry<'systems'>;
@@ -77,17 +78,20 @@ export const getSystems = async ({ getAllVersions = true, enrichServices = false
       .filter((c): c is NonNullable<typeof c> => !!c);
 
     // Resolve system-to-system relationship pointers (used by the System Diagram).
-    // Each relationship resolves to its target system while keeping the edge `label`.
+    // Each relationship resolves to its target system while keeping its edge's `label` and `description` (from its
+    // `edge`, or the older flat `label`).
     // Dangling targets are dropped; relationships keep their label even if absent (the
     // diagram decides whether to draw an edge based on the presence of a label).
     const relationships = (system.data.relationships || [])
-      .map((relationship: { id: string; version?: string; label?: string }) => {
+      .map((relationship: { id: string; version?: string; label?: string; edge?: { label?: string; description?: string } }) => {
         const target = findInMap(systemMap, relationship.id, relationship.version);
         if (!target) return null;
+        const { label, description } = getRelationshipEdge(relationship);
         return {
           id: target.data.id,
           version: target.data.version,
-          label: relationship.label,
+          label,
+          ...(description !== undefined && { description }),
           data: target.data,
         };
       })

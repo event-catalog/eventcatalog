@@ -1516,6 +1516,59 @@ describe('Services SDK', () => {
     });
   });
 
+  describe('edge support on sends and receives', () => {
+    const edge = { label: 'emits on checkout', description: 'Published once the basket is paid for' };
+
+    it('persists the edge when writing a service whose sends and receives declare one', async () => {
+      await writeService({
+        id: 'WarehouseService',
+        name: 'Warehouse Service',
+        version: '0.0.1',
+        summary: 'Service that handles the warehouse',
+        markdown: '# Hello world',
+        sends: [{ id: 'ShipmentDispatched', version: '1.0.0', edge }],
+        receives: [{ id: 'PickRequested', version: '1.0.0', edge: { label: 'picks stock' } }],
+      });
+
+      const service = await getService('WarehouseService');
+
+      expect(service.sends).toEqual([{ id: 'ShipmentDispatched', version: '1.0.0', edge }]);
+      expect(service.receives).toEqual([{ id: 'PickRequested', version: '1.0.0', edge: { label: 'picks stock' } }]);
+    });
+
+    it('includes the edge when adding an event to a service sends', async () => {
+      await writeService({
+        id: 'WarehouseService',
+        name: 'Warehouse Service',
+        version: '0.0.1',
+        summary: 'Service that handles the warehouse',
+        markdown: '# Hello world',
+      });
+
+      await addEventToService('WarehouseService', 'sends', { id: 'ShipmentDispatched', version: '1.0.0', edge }, '0.0.1');
+
+      const service = await getService('WarehouseService');
+
+      expect(service.sends).toEqual([{ id: 'ShipmentDispatched', version: '1.0.0', edge }]);
+    });
+
+    it('includes the edge when adding an event to a service receives', async () => {
+      await writeService({
+        id: 'WarehouseService',
+        name: 'Warehouse Service',
+        version: '0.0.1',
+        summary: 'Service that handles the warehouse',
+        markdown: '# Hello world',
+      });
+
+      await addEventToService('WarehouseService', 'receives', { id: 'PickRequested', version: '1.0.0', edge }, '0.0.1');
+
+      const service = await getService('WarehouseService');
+
+      expect(service.receives).toEqual([{ id: 'PickRequested', version: '1.0.0', edge }]);
+    });
+  });
+
   describe('group support on sends and receives', () => {
     it('persists group when writing a service with sends that declare a group', async () => {
       await writeService({

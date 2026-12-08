@@ -154,7 +154,13 @@ const routeSchema = z.object({
   sourceHeight: z.number().positive().optional(),
   targetHeight: z.number().positive().optional(),
 });
-export const newCanvasEdgesSchema = z.array(edgeSpecsSchema.element.extend({ route: routeSchema.optional() }));
+export const newCanvasEdgesSchema = z.array(
+  edgeSpecsSchema.element.extend({
+    route: routeSchema.optional(),
+    // e.g. from a service's sends or receives entry, shown when the edge's label is hovered
+    description: z.string().optional(),
+  })
+);
 export type NewCanvasEdges = z.output<typeof newCanvasEdgesSchema>;
 
 const MAX_LEVEL_NODES = 1000;

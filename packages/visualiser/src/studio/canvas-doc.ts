@@ -691,6 +691,8 @@ export type CanvasContent = {
     from: string;
     to: string;
     label?: string;
+    /** What the connection is about (e.g. from a service's sends or receives entry), shown when its label is hovered */
+    description?: string;
     route?: CopiedEdgeRoute;
   }[];
   levels?: Pick<DiagramLevels, 1 | 2 | "unavailable">;
@@ -709,8 +711,13 @@ export const addCanvasContent = (
     nodes.forEach((node) => node.parentId && fitContainersAround(doc, node.id));
     const placed = new Map(getCanvasMaps(doc).nodes.entries());
     const routes = new Map<string, EdgeRoute>();
-    connections.forEach(({ from, to, label, route }) => {
+    connections.forEach(({ from, to, label, description, route }) => {
       const edge = connectNodes(doc, { source: from, target: to }, label);
+      if (description && !("error" in edge))
+        getCanvasMaps(doc).edges.set(edge.id, {
+          ...edge,
+          data: { ...edge.data, description },
+        });
       const [source, target] = [placed.get(from), placed.get(to)];
       if (!route || "error" in edge || !source || !target) return;
       const { sourceHeight, targetHeight, ...drawn } = route;

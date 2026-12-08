@@ -7,6 +7,7 @@ import {
   getCatalogLink,
   getContents,
   getRelatedEdges,
+  indexRelations,
 } from '../catalog';
 import { catalog, resourceByKey } from './catalog-fixture';
 
@@ -30,6 +31,23 @@ describe('getRelatedEdges', () => {
         type: 'animated',
         label: 'publishes \nevent',
         data: { message: { collection: 'events' } },
+      }),
+    ]);
+  });
+
+  it("draws the edge as the relation says (e.g. a sends entry's edge): its label, and its description in the edge's data", () => {
+    const relationsByKey = indexRelations([
+      { source: 'services:OrderService', target: 'events:OrderPlaced', label: 'emits on checkout', description: 'Once paid' },
+    ]);
+
+    const edges = getRelatedEdges(orderService, 'new', [onCanvas('events:OrderPlaced', 'evt')], relationsByKey);
+
+    expect(edges).toEqual([
+      expect.objectContaining({
+        source: 'new',
+        target: 'evt',
+        label: 'emits on checkout',
+        data: { message: { collection: 'events' }, description: 'Once paid' },
       }),
     ]);
   });

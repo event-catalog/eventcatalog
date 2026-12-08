@@ -136,6 +136,8 @@ const AnimatedMessageEdge = memo(
           zIndex={zIndex}
           crossDomain={crossDomain}
           label={label}
+          description={data?.description}
+          edgeId={id}
           labelX={labelX}
           labelY={labelY}
         />

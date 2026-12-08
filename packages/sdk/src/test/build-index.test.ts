@@ -965,6 +965,50 @@ describe('buildIndex', () => {
         ],
       });
     });
+
+    it("indexes the edge (label and description) of a system's relationships and actors, beside the older flat label", async () => {
+      await sdk.writeSystem({
+        id: 'payment-processing',
+        name: 'Payment Processing',
+        version: '1.0.0',
+        markdown: '# Payment Processing',
+        relationships: [
+          { id: 'stripe', edge: { label: 'charges through', description: 'Card payments and refunds' } },
+          { id: 'fraud-detection', label: 'screens with' },
+        ],
+        actors: [{ id: 'customer', name: 'Customer', edge: { label: 'initiates payments' } }],
+      });
+
+      const index = await sdk.buildIndex({ source: 'acme/payments', commit: '4a1b7e2' });
+
+      expect(index.resources[0]).toMatchObject({
+        relationships: [
+          { id: 'stripe', edge: { label: 'charges through', description: 'Card payments and refunds' } },
+          { id: 'fraud-detection', label: 'screens with' },
+        ],
+        actors: [{ id: 'customer', name: 'Customer', edge: { label: 'initiates payments' } }],
+      });
+    });
+  });
+
+  describe('edges on sends and receives', () => {
+    it("indexes the edge (label and description) of a service's sends and receives entries", async () => {
+      await sdk.writeService({
+        id: 'payment-service',
+        name: 'Payment Service',
+        version: '1.0.0',
+        markdown: '# Payment Service',
+        sends: [{ id: 'payment-captured', version: '2.0.0', edge: { label: 'charges card', description: 'Once per order' } }],
+        receives: [{ id: 'capture-payment', edge: { label: 'takes payment' } }],
+      });
+
+      const index = await sdk.buildIndex({ source: 'acme/payments', commit: '4a1b7e2' });
+
+      expect(index.resources[0]).toMatchObject({
+        sends: [{ id: 'payment-captured', version: '2.0.0', edge: { label: 'charges card', description: 'Once per order' } }],
+        receives: [{ id: 'capture-payment', edge: { label: 'takes payment' } }],
+      });
+    });
   });
 
   describe('services', () => {

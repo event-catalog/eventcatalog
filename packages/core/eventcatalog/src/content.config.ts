@@ -56,11 +56,19 @@ const schemaPointer = z.object({
   default: z.boolean().optional(),
 });
 
+// How a relationship's edge is drawn in diagrams: its `label` (in place of EventCatalog's wording, e.g.
+// "publishes event") and a `description`, shown when the label is hovered
+const edgeSchema = z.object({
+  label: z.string().optional(),
+  description: z.string().optional(),
+});
+
 const sendsPointer = z.object({
   id: z.string(),
   version: z.string().optional().default('latest'),
   fields: z.array(z.string()).optional(),
   group: z.string().optional(),
+  edge: edgeSchema.optional(),
   to: z
     .array(
       z.object({
@@ -82,6 +90,7 @@ const receivesPointer = z.object({
   version: z.string().optional().default('latest'),
   fields: z.array(z.string()).optional(),
   group: z.string().optional(),
+  edge: edgeSchema.optional(),
   triggers: z.array(triggersPointer).optional(),
   from: z
     .array(
@@ -787,12 +796,13 @@ const domains = defineCollection({
 });
 
 // A relationship from one system to another, used by the System Diagram.
-// Source-declared and one-directional. The `label` describes the edge; a relationship
-// without a label is treated as having no edge (it is skipped when drawing the diagram).
+// Source-declared and one-directional. Its edge's words are `edge.label`, or (as before `edge`) `label`; a
+// relationship without either is treated as having no edge (it is skipped when drawing the diagram).
 const systemRelationshipPointer = z.object({
   id: z.string(),
   version: z.string().optional().default('latest'),
   label: z.string().optional(),
+  edge: edgeSchema.optional(),
 });
 
 // An actor (a person/role) that interacts with a system on the Context Diagram.
@@ -803,7 +813,9 @@ const systemRelationshipPointer = z.object({
 const systemActorRelationship = z.object({
   id: z.string(),
   name: z.string().optional(),
+  // Its edge's words: `edge.label`, or (as before `edge`) `label`
   label: z.string().optional(),
+  edge: edgeSchema.optional(),
   direction: z.enum(['inbound', 'outbound']).optional().default('inbound'),
 });
 

@@ -113,16 +113,28 @@ export interface GetCatalogGraph {
 
 export type SystemScope = 'internal' | 'external';
 
+/** How a relationship's edge is drawn in diagrams */
+export type EdgeText = {
+  /** Words on the edge, in place of EventCatalog's (e.g. "publishes event") */
+  label?: string;
+  /** What the relationship is about, shown when the edge's label is hovered */
+  description?: string;
+};
+
 export type SystemRelationshipPointer = {
   id: string;
   version?: string;
+  /** The edge's words. `edge.label` is preferred, and wins when both are given */
   label?: string;
+  edge?: EdgeText;
 };
 
 export type SystemActorRelationship = {
   id: string;
   name?: string;
+  /** The edge's words. `edge.label` is preferred, and wins when both are given */
   label?: string;
+  edge?: EdgeText;
   direction?: 'inbound' | 'outbound';
 };
 
@@ -143,6 +155,8 @@ export type SendsPointer = {
   fields?: string[];
   to?: ChannelPointer[];
   group?: string;
+  /** How the edge to the message is drawn in diagrams */
+  edge?: EdgeText;
 };
 
 export type TriggerPointer = {
@@ -158,6 +172,8 @@ export type ReceivesPointer = {
   from?: ChannelPointer[];
   group?: string;
   triggers?: TriggerPointer[];
+  /** How the edge from the message is drawn in diagrams */
+  edge?: EdgeText;
 };
 
 export type MessagePointerInput = {
@@ -166,6 +182,8 @@ export type MessagePointerInput = {
   fields?: string[];
   group?: string;
   triggers?: TriggerPointer[];
+  /** How the edge between the resource and the message is drawn in diagrams */
+  edge?: EdgeText;
 };
 
 export interface ResourceGroup {

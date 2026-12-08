@@ -458,6 +458,86 @@ describe('Services NodeGraph', () => {
       expect(readsFromNode?.data.contextMenu).toEqual(expectedContainerContextMenu('PaymentDatabase'));
     });
 
+    describe('edges drawn as sends and receives entries say (their `edge`)', () => {
+      // The mock services, with the given `edge` on one of their sends or receives entries
+      const withEdge = (serviceId: string, key: 'sends' | 'receives', messageId: string, edge: Record<string, string>) =>
+        mockServices.map((service) =>
+          service.data.id !== serviceId
+            ? service
+            : {
+                ...service,
+                data: {
+                  ...service.data,
+                  [key]: (service.data as any)[key].map((pointer: any) =>
+                    pointer.id === messageId ? { ...pointer, edge } : pointer
+                  ),
+                },
+              }
+        );
+      const useServices = (services: any[]) => {
+        const collections = getCollection as any;
+        const original = collections.getMockImplementation();
+        collections.mockImplementation((key: CollectionKey) => (key === 'services' ? Promise.resolve(services) : original(key)));
+      };
+
+      it("when a service's sends entry gives an edge label and description, its edge to the message shows the label and carries the description", async () => {
+        useServices(
+          withEdge('OrderService', 'sends', 'OrderCreatedEvent', {
+            label: 'emits on checkout',
+            description: 'Published once the basket is paid for',
+          })
+        );
+
+        const { edges } = await getNodesAndEdges({ id: 'OrderService', version: '1.0.0' });
+        const edge = edges.find((e: any) => e.source === 'OrderService-1.0.0' && e.target === 'OrderCreatedEvent-0.0.1');
+
+        expect(edge?.label).toBe('emits on checkout');
+        expect(edge?.data?.description).toBe('Published once the basket is paid for');
+      });
+
+      it("when a service's receives entry gives an edge label and description, its edge from the message shows the label and carries the description", async () => {
+        useServices(
+          withEdge('OrderService', 'receives', 'PaymentProcessed', {
+            label: 'reconciles the ledger',
+            description: 'Marks the order as paid',
+          })
+        );
+
+        const { edges } = await getNodesAndEdges({ id: 'OrderService', version: '1.0.0' });
+        const edge = edges.find((e: any) => e.source === 'PaymentProcessed-0.0.1' && e.target === 'OrderService-1.0.0');
+
+        expect(edge?.label).toBe('reconciles the ledger');
+        expect(edge?.data?.description).toBe('Marks the order as paid');
+      });
+
+      it("when a service receives a message from a channel, the channel's edge to the service uses the service's receives entry edge label", async () => {
+        useServices(withEdge('PaymentService', 'receives', 'OrderDeletedEvent', { label: 'refunds the order' }));
+
+        const { edges } = await getNodesAndEdges({ id: 'PaymentService', version: '1.0.0' });
+        const edge = edges.find((e: any) => e.source === 'EmailChannel-1.0.0' && e.target === 'PaymentService-1.0.0');
+
+        expect(edge?.label).toBe('refunds the order');
+        expect(edge?.data?.description).toBeUndefined();
+      });
+
+      it("when a service both sends and receives a message, its combined edge joins each entry's edge label, using the default for an entry without one", async () => {
+        useServices(withEdge('NotificationsService', 'sends', 'OrderCreatedEvent', { label: 're-announces' }));
+
+        const { edges } = await getNodesAndEdges({ id: 'NotificationsService', version: '1.0.0' });
+        const edge = edges.find((e: any) => e.id === 'NotificationsService-1.0.0-OrderCreatedEvent-2.0.0-both');
+
+        expect(edge?.label).toBe('re-announces & receives event');
+      });
+
+      it('when sends and receives entries give no edge, edges keep the EventCatalog wording and have no description', async () => {
+        const { edges } = await getNodesAndEdges({ id: 'OrderService', version: '1.0.0' });
+        const edge = edges.find((e: any) => e.source === 'OrderService-1.0.0' && e.target === 'OrderCreatedEvent-0.0.1');
+
+        expect(edge?.label).toBe('publishes \nevent');
+        expect(edge?.data?.description).toBeUndefined();
+      });
+    });
+
     describe('message grouping', () => {
       it('should collapse grouped sends into messageGroup nodes', async () => {
         vi.mocked(getCollection).mockImplementation(((key: any) => {

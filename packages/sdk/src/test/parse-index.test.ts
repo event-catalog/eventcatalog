@@ -123,6 +123,42 @@ describe('parseIndex', () => {
     expect(parseIndex(index)).toEqual(index);
   });
 
+  it('parses edges on sends, receives, system relationships and actors', () => {
+    const index = {
+      ...validIndex,
+      resources: [
+        {
+          ...validIndex.resources[0],
+          sends: [{ id: 'payment-captured', edge: { label: 'charges card', description: 'Once per order' } }],
+          receives: [{ id: 'payment-requested', version: '2.0.0', edge: { label: 'takes payment' } }],
+        },
+        {
+          type: 'system',
+          id: 'payment-processing',
+          version: '1.0.0',
+          name: 'Payment Processing',
+          contentPath: 'systems/payment-processing/index.mdx',
+          relationships: [
+            { id: 'stripe', edge: { label: 'charges through' } },
+            { id: 'fraud', label: 'screens with' },
+          ],
+          actors: [{ id: 'customer', edge: { label: 'pays with', description: 'At checkout' } }],
+        },
+      ],
+    };
+
+    expect(parseIndex(index)).toEqual(index);
+  });
+
+  it('rejects unknown keys in an edge', () => {
+    const input = structuredClone(validIndex) as any;
+    input.resources[0].receives = [{ id: 'payment-requested', edge: { label: 'takes payment', colour: 'red' } }];
+
+    expect(() => parseIndex(input)).toThrow(
+      new InvalidIndexError([{ path: ['resources', 0, 'receives', 0, 'edge'], message: 'Unrecognized key: "colour"' }])
+    );
+  });
+
   it('rejects an unsupported index version', () => {
     expect(() => parseIndex({ ...validIndex, indexVersion: 2 })).toThrow(
       new InvalidIndexError([{ path: ['indexVersion'], message: 'Invalid input: expected 1' }])

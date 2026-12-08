@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createEdge, generateIdForNode, buildContextMenuForSystem } from '@utils/node-graphs/utils/utils';
+import { createEdge, generateIdForNode, buildContextMenuForSystem, getRelationshipEdge } from '@utils/node-graphs/utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 import { MarkerType } from '@xyflow/react';
 import { createVersionedMap, findInMap } from '@utils/collections/util';
@@ -12,10 +12,13 @@ interface NodesAndEdgesProps {
   layout?: boolean;
 }
 
+// Their edges are drawn as `edge` says, or (as before `edge`) with `label` (see getRelationshipEdge)
+type EdgeText = { label?: string; description?: string };
 type SystemActor = {
   id: string;
   name?: string;
   label?: string;
+  edge?: EdgeText;
   direction?: 'inbound' | 'outbound';
 };
 
@@ -23,7 +26,12 @@ type SystemRelationship = {
   id: string;
   version?: string;
   label?: string;
+  description?: string;
+  edge?: EdgeText;
 };
+
+/** An edge's description (shown when its label is hovered), in its data */
+const descriptionData = (description?: string) => (description?.trim() ? { data: { description: description.trim() } } : {});
 
 type IncomingSystemRelationship = {
   source: CollectionEntry<'systems'>;
@@ -144,10 +152,12 @@ const buildContextGraphFromSeeds = async ({
     sourceNodeId,
     targetNodeId,
     label,
+    description,
   }: {
     sourceNodeId: string;
     targetNodeId: string;
     label?: string;
+    description?: string;
   }) => {
     if (!label) return;
 
@@ -161,6 +171,7 @@ const buildContextGraphFromSeeds = async ({
         label,
         type: 'straight',
         markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 },
+        ...descriptionData(description),
       })
     );
   };
@@ -191,7 +202,7 @@ const buildContextGraphFromSeeds = async ({
 
       // Only draw an edge when the relationship declares a label. A relationship without a
       // label still pulls the target system into the diagram, but has no edge drawn.
-      addSystemRelationshipEdge({ sourceNodeId, targetNodeId, label: relationship.label });
+      addSystemRelationshipEdge({ sourceNodeId, targetNodeId, ...getRelationshipEdge(relationship) });
 
       if (!visited.has(targetNodeId)) {
         queue.push(target);
@@ -207,7 +218,7 @@ const buildContextGraphFromSeeds = async ({
       addSystemRelationshipEdge({
         sourceNodeId: incomingSourceNodeId,
         targetNodeId: sourceNodeId,
-        label: relationship.label,
+        ...getRelationshipEdge(relationship),
       });
 
       if (!visited.has(incomingSourceNodeId)) {
@@ -228,6 +239,7 @@ const buildContextGraphFromSeeds = async ({
 
       const edgeId = `${source}-${target}`;
       if (edges.has(edgeId)) continue;
+      const actorEdge = getRelationshipEdge(actor);
 
       edges.set(
         edgeId,
@@ -235,9 +247,10 @@ const buildContextGraphFromSeeds = async ({
           id: edgeId,
           source,
           target,
-          label: actor.label,
+          label: actorEdge.label,
           type: 'straight',
           markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 },
+          ...descriptionData(actorEdge.description),
         })
       );
     }
@@ -260,10 +273,13 @@ const buildContextGraphFromSeeds = async ({
     // Merge the two labels, keeping a single value when they match.
     const labels = [edge.label, reverse.label].filter(Boolean);
     const mergedLabel = labels.length > 1 && labels[0] !== labels[1] ? labels.join(' / ') : labels[0];
+    // And each direction's description
+    const descriptions = [...new Set([edge.data?.description, reverse.data?.description].filter(Boolean))];
 
     edges.set(edge.id, {
       ...edge,
       label: mergedLabel,
+      ...(descriptions.length > 0 && { data: { ...edge.data, description: descriptions.join('\n\n') } }),
       markerStart: { type: MarkerType.ArrowClosed, width: 20, height: 20 },
     });
     edges.delete(reverseId);

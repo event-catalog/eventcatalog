@@ -381,6 +381,8 @@ export type VisualiserSnapshot = {
     source: string;
     target: string;
     label?: string;
+    /** What it's about (e.g. from a service's sends or receives entry), shown when its label is hovered */
+    description?: string;
     /**
      * How it's drawn: the points it goes through on the diagram, where its label is, and how tall its nodes were
      * (from the layout)
@@ -540,11 +542,16 @@ const toSnapshot = (
         (edge) => !edge.hidden && ids.has(edge.source) && ids.has(edge.target),
       )
       .map((edge) => {
-        const route = (edge.data as { route?: EdgeRoute } | undefined)?.route;
+        const { route, description } = (edge.data ?? {}) as {
+          route?: EdgeRoute;
+          description?: unknown;
+        };
         return {
           source: edge.source,
           target: edge.target,
           ...(typeof edge.label === "string" && { label: edge.label }),
+          ...(typeof description === "string" &&
+            description && { description }),
           ...(route && {
             route: {
               points: route.points,

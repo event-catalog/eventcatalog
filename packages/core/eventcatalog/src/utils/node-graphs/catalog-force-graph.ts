@@ -20,6 +20,7 @@ import { getDataProducts } from '@utils/collections/data-products';
 import { getSystems } from '@utils/collections/systems';
 import { getTeams } from '@utils/collections/teams';
 import { buildUrl } from '@utils/url-builder';
+import { getRelationshipEdge } from '@utils/node-graphs/utils/utils';
 
 export interface CatalogGraphNode {
   id: string;
@@ -236,8 +237,9 @@ export const getCatalogForceGraph = async (): Promise<{ nodes: CatalogGraphNode[
       // An unlabelled relationship means "include in my context diagram" without
       // asserting a relationship — the context map draws no edge for it, so
       // neither do we (matching system-context-node-graph.ts)
-      if (!relationship.label) continue;
-      addLink(key, nodeKey('systems', refId(relationship)!), relationship.label);
+      const { label } = getRelationshipEdge(relationship);
+      if (!label) continue;
+      addLink(key, nodeKey('systems', refId(relationship)!), label);
     }
   }
 

@@ -57,6 +57,14 @@ const TriggerPointerSchema = z
   })
   .strict();
 
+// How a relationship's edge is drawn in diagrams (`edge` on sends, receives, system relationships and actors)
+const EdgeTextSchema = z
+  .object({
+    label: z.string().optional(),
+    description: z.string().optional(),
+  })
+  .strict();
+
 const SendsPointerSchema = z
   .object({
     id: nonEmptyString,
@@ -64,6 +72,7 @@ const SendsPointerSchema = z
     fields: z.array(z.string()).optional(),
     to: z.array(ChannelPointerSchema).optional(),
     group: z.string().optional(),
+    edge: EdgeTextSchema.optional(),
   })
   .strict();
 
@@ -75,6 +84,7 @@ const ReceivesPointerSchema = z
     from: z.array(ChannelPointerSchema).optional(),
     group: z.string().optional(),
     triggers: z.array(TriggerPointerSchema).optional(),
+    edge: EdgeTextSchema.optional(),
   })
   .strict();
 
@@ -83,6 +93,7 @@ const SystemRelationshipPointerSchema = z
     id: nonEmptyString,
     version: nonEmptyString.optional(),
     label: z.string().optional(),
+    edge: EdgeTextSchema.optional(),
   })
   .strict();
 
@@ -91,6 +102,7 @@ const SystemActorRelationshipSchema = z
     id: nonEmptyString,
     name: z.string().optional(),
     label: z.string().optional(),
+    edge: EdgeTextSchema.optional(),
     direction: z.enum(['inbound', 'outbound']).optional(),
   })
   .strict();

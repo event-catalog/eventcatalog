@@ -4636,12 +4636,16 @@
       "version": "1.0.0",
       "name": "Payment Worker",
       "contentPath": "domains/Payments/systems/payment-processing-system/services/PaymentWorker/index.mdx",
-      "contentHash": "sha256:a266092d5b1f5b2664128d850bfce41e700edd7a0dd4209bb572010818aaf608",
+      "contentHash": "sha256:8b1ebf89e03e3b927e9063808e0030eb1783df9de1e8d60792ffc010959235a0",
       "owners": ["payments-platform"],
       "sends": [
         {
           "id": "payment-requested",
-          "version": "1.0.0"
+          "version": "1.0.0",
+          "edge": {
+            "label": "charges card",
+            "description": "Asks Stripe to charge the customer once an order is confirmed, using the saved card on file."
+          }
         },
         {
           "id": "refund-requested",
@@ -4662,6 +4666,10 @@
         {
           "id": "payment-failed",
           "version": "1.0.0",
+          "edge": {
+            "label": "retries charge",
+            "description": "Retries up to three times, then cancels the order."
+          },
           "from": [
             {
               "id": "payments.outcomes",
@@ -5670,7 +5678,7 @@
       "version": "1.0.0",
       "name": "Payment Processing System",
       "contentPath": "domains/Payments/systems/payment-processing-system/index.mdx",
-      "contentHash": "sha256:e1a217680abdef59166f26371d05648b1246461835f3b4fc75fd0239e59edd1c",
+      "contentHash": "sha256:c42b7675dbb8dbcf52f3aaac86a4e621086a4b86b686718fbbba454ef794d668",
       "owners": ["payments-platform"],
       "services": [
         {
@@ -5688,7 +5696,10 @@
       "relationships": [
         {
           "id": "stripe",
-          "label": "requests charges from"
+          "edge": {
+            "label": "requests charges from",
+            "description": "Card charges and refunds go through the Stripe API, with idempotency keys per order."
+          }
         },
         {
           "id": "fraud-detection",

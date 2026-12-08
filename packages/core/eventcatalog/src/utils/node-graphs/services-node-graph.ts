@@ -9,6 +9,8 @@ import {
   versionMatches,
   partitionMessagesByGroup,
   getOperationFields,
+  getSendsAndReceivesText,
+  withMessageEdgeText,
 } from '@utils/node-graphs/utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 
@@ -562,23 +564,30 @@ export const getNodesAndEdges = async ({
     // Handle messages that are both sent and received (filtered to exclude grouped)
     filteredBothSentAndReceived.forEach((message) => {
       if (message) {
-        edges.push({
-          id: generatedIdForEdge(service, message) + '-both',
-          source: generateIdForNode(service),
-          target: generateIdForNode(message),
-          label: `${getSendsMessageByMessageType(message?.collection)} & ${getReceivesMessageByMessageType(message?.collection)}`,
-          animated: false,
-          data: { message: { ...message.data } },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            width: 20,
-            height: 20,
-          },
-          style: {
-            strokeWidth: 1,
-            stroke: 'var(--ec-edge-stroke, #6b7280)',
-          },
-        });
+        const sendsDefault = getSendsMessageByMessageType(message?.collection);
+        const receivesDefault = getReceivesMessageByMessageType(message?.collection);
+        edges.push(
+          withMessageEdgeText(
+            {
+              id: generatedIdForEdge(service, message) + '-both',
+              source: generateIdForNode(service),
+              target: generateIdForNode(message),
+              label: `${sendsDefault} & ${receivesDefault}`,
+              animated: false,
+              data: { message: { ...message.data } },
+              markerEnd: {
+                type: MarkerType.ArrowClosed,
+                width: 20,
+                height: 20,
+              },
+              style: {
+                strokeWidth: 1,
+                stroke: 'var(--ec-edge-stroke, #6b7280)',
+              },
+            },
+            getSendsAndReceivesText(service, message, { sends: sendsDefault, receives: receivesDefault })
+          )
+        );
       }
     });
   }
