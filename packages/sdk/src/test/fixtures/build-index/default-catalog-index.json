@@ -1365,6 +1365,14 @@
           "hash": "sha256:7aeb9e778b92baaff52916822801321d6810ad25ea4ba35e606ffc62f4d6e7f2"
         },
         {
+          "path": "domains/Payments/skills/handle-refunds/SKILL.md",
+          "hash": "sha256:5910d7e7c7f354a709bb478216295fbcf918ec9f05be40b23ad76a9bc78ce986"
+        },
+        {
+          "path": "domains/Payments/skills/handle-refunds/references/refund-checklist.md",
+          "hash": "sha256:dc7cec7a3a98a1b46789eb2db5e028a0e0ed7c35cbb4e554e2b984a239c4e7e8"
+        },
+        {
           "path": "domains/Payments/ubiquitous-language.mdx",
           "hash": "sha256:37e3eff5e46d471656ac8b1f47a3168a8db31e411ce9ffbd2252df325003c07a"
         }
@@ -5680,6 +5688,12 @@
       "contentPath": "domains/Payments/systems/payment-processing-system/index.mdx",
       "contentHash": "sha256:c42b7675dbb8dbcf52f3aaac86a4e621086a4b86b686718fbbba454ef794d668",
       "owners": ["payments-platform"],
+      "sidecars": [
+        {
+          "path": "domains/Payments/systems/payment-processing-system/skills/debug-failed-payments/SKILL.md",
+          "hash": "sha256:549e15e6b9eeba5f706887d1ef91cfbaf97b625a86e20c90586815170bfc9860"
+        }
+      ],
       "services": [
         {
           "id": "payment-api"
