@@ -343,6 +343,36 @@ steps:
       icon: NoSymbolIcon
       type: Outcome
       summary: The product is off the storefront and out of search while the fault is investigated.
+
+annotations:
+  - title: Create the product
+    description: "The product is saved and its event published in one transaction, so nothing downstream starts for a product that was not stored."
+    color: blue
+    steps: [create_product, product_api, product_database, product_created]
+  - title: Enrichment
+    description: "Images, variants and search indexing. The product is not searchable until this branch finishes."
+    color: purple
+    steps: [product_worker, product_updated, search_indexing, search_index]
+  - title: Stock check
+    description: "A launch waits here until the warehouse has received stock."
+    color: teal
+    steps: [get_stock_level, inventory_service, awaiting_stock]
+  - title: Launch offer
+    description: "Optional. Scheduled ahead of time so the offer is live the moment the product is."
+    color: pink
+    steps: [calculate_discount, promotion_service, discount_calculated]
+  - title: Announcement
+    description: "Sent once, when every item on the launch checklist is done."
+    color: green
+    steps: [notification_service, customer_notified]
+  - title: Shopper finds it
+    description: "Read-only: search, the product page and its reviews."
+    color: gray
+    steps: [shopper, search_products, search_api, get_product, product_api_read, get_product_reviews, review_api]
+  - title: Recall
+    description: "The way out when customers report a fault. Withdrawing the product also removes it from search."
+    color: red
+    steps: [flag_review, review_flagged, delete_product, product_api_recall, product_deleted, product_withdrawn]
 ---
 
 ## Overview

@@ -228,38 +228,38 @@ steps:
 
 annotations:
   - title: Entry point
-    description: The cart's checkout event is turned into a saga by the Checkout API, which hands it to the orchestrator and returns 202 straight away.
+    description: "The cart's checkout event is turned into a saga by the Checkout API, which hands it to the orchestrator and returns 202 straight away."
     color: blue
     steps: [cart_checked_out, checkout_api, orchestrator]
   - title: Fraud screening
-    description: Every order is scored before anything is reserved. Scores above 0.8 go to a person rather than being rejected outright.
+    description: "Every order is scored before anything is reserved. Scores above 0.8 go to a person rather than being rejected outright."
     color: purple
     steps: [fraud_api, fraud_passed, fraud_failed]
   - title: Human in the loop
-    description: Analysts have 4 hours to decide. Undecided orders are rejected automatically, so the saga never waits forever.
+    description: "Analysts have 4 hours to decide. Undecided orders are rejected automatically, so the saga never waits forever."
     color: pink
     steps: [manual_review]
   - title: Inventory reservation
-    description: Stock is held for 15 minutes. If payment hasn't been authorized by then, the reservation expires on its own.
+    description: "Stock is held for 15 minutes. If payment hasn't been authorized by then, the reservation expires on its own."
     color: teal
     steps: [reserve_inventory, inventory_service]
   - title: Payment with retries
-    description: Declines and timeouts are retried with backoff. Each attempt reuses the same idempotency key, so a customer is never charged twice.
+    description: "Declines and timeouts are retried with backoff. Each attempt reuses the same idempotency key, so a customer is never charged twice."
     steps: [authorize_payment, payment_api, stripe, retry_payment]
   - title: PCI scope
-    description: Card data only ever passes through these two. Changes here need a security review.
+    description: "Card data only ever passes through these two. Changes here need a security review."
     color: red
     steps: [payment_api, stripe]
   - title: Order creation
-    description: Only reached once fraud, stock and payment have all passed.
+    description: "Only reached once fraud, stock and payment have all passed."
     color: green
     steps: [create_order, order_service, order_created, order_confirmed]
   - title: Compensation
-    description: Reached from any failed step. Undoes only what already happened, so it's safe to run more than once.
+    description: "Reached from any failed step. Undoes only what already happened, so it's safe to run more than once."
     color: orange
     steps: [compensate_release, order_cancelled]
   - title: Customer comms
-    description: One notification per outcome, sent once the saga has finished either way.
+    description: "One notification per outcome, sent once the saga has finished either way."
     color: gray
     steps: [notification_service, shopper]
 ---

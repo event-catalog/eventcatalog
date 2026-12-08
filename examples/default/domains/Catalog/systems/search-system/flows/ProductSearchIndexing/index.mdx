@@ -114,6 +114,19 @@ steps:
       summary: The change is reflected in the search index and immediately available to customers via the Search API.
       properties:
         read_model: 'derived, rebuildable from events'
+
+annotations:
+  - title: Transactional outbox
+    description: "The change and its outbox row are written in one transaction. The publisher reads the outbox afterwards, so an event is never published for a change that was rolled back."
+    steps: [product_database, outbox_note, product_search_publisher]
+  - title: Change events
+    description: "One event per kind of change. Consumers other than search can subscribe to these too."
+    color: blue
+    steps: [product_created, product_updated, product_deleted]
+  - title: Indexing
+    description: "Eventually consistent: a change shows up in search shortly after it is saved, not in the same request."
+    color: green
+    steps: [search_indexer, search_index]
 ---
 
 ## Overview
