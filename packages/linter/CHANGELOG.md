@@ -1,5 +1,33 @@
 # @eventcatalog/linter
 
+## 1.6.0
+
+### Minor Changes
+
+- 0ef2884: feat(core): set your own label and description on diagram edges with `edge`
+
+  A service's (or agent's) `sends` and `receives` entries take an `edge` with a `label`, shown on the edge in place of EventCatalog's wording (e.g. "publishes event"), and a `description`, shown when the label is hovered. Systems' `relationships` and `actors` take `edge` too; their flat `label` still works, and `edge.label` wins when both are given.
+
+  ```yaml
+  sends:
+    - id: payment-requested
+      edge:
+        label: charges card
+        description: Asks Stripe to charge the customer once an order is confirmed.
+  ```
+
+  The words show on service, message, channel, domain and system diagrams, in Mermaid exports and on Studio canvases (opened from a diagram or added from the catalog). The SDK keeps `edge` when adding messages to resources and in federation indexes, the linter accepts it, and the HTML export reads a system relationship's or actor's words from it.
+
+- 547f6f5: Flows can pin notes to their steps with `annotations` in the frontmatter (a title, the steps it covers, and optionally a description and a colour). The flow diagram keeps those steps together and draws a tinted box around them, with the title above it and the description shown when the title is hovered or focused. Dragging the title moves the steps in the box. The linter reports annotations on steps that aren't in the flow, and the SDK's `Flow` type has `annotations`.
+
+  The flow walkthrough has a new look: it starts as a small "Walk through" button, shows a segment per step as progress, lists the ways on at a branch (click one or press its number), and shows the keys for Back and Next on their buttons.
+
+### Patch Changes
+
+- Updated dependencies [0ef2884]
+- Updated dependencies [547f6f5]
+  - @eventcatalog/sdk@2.34.0
+
 ## 1.5.1
 
 ### Patch Changes
@@ -102,7 +130,7 @@
 
 ### Patch Changes
 
-- eb79ef0: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as ``Expected type `"date"`, received `"object"` `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
+- eb79ef0: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as `` Expected type `"date"`, received `"object"`  `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
 - eb79ef0: Fix several `npm audit` findings in new catalogs: upgrade `astro-seo` to 1.x (it no longer installs `@astrojs/check`) and `hono` to a version with the `hono/jsx` XSS fix, remove `shelljs` from core, and replace `fast-glob` with `glob` in the linter.
 - eb79ef0: `@eventcatalog/core` 5.0.0 (including its pre-releases) and later is licensed under the Business Source License 1.1 (`BUSL-1.1`), replacing the MIT License and the separate EventCatalog Commercial License for the enterprise and federation code. Releases up to and including 4.x remain available under the MIT License, and their notice is kept in `NOTICE`.
 
@@ -128,7 +156,7 @@
 
 ### Patch Changes
 
-- d34ae95: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as ``Expected type `"date"`, received `"object"` `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
+- d34ae95: Explain a missing or invalid ADR `status` or `date` clearly. A missing `date` was reported as `` Expected type `"date"`, received `"object"`  `` (with the field name garbled) by the build, and as `Invalid date` by the linter. The build now reports `Required: a date, e.g. 2026-06-01` or `Invalid date: use a date, e.g. 2026-06-01`, and a missing status lists the allowed values. The linter reports a missing date as missing.
 
 ## 1.2.0-beta.3
 
