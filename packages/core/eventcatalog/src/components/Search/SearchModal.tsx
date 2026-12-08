@@ -29,6 +29,7 @@ import { favoritesStore, toggleFavorite as toggleFavoriteAction } from '../../st
 import { sidebarStore } from '../../stores/sidebar-store';
 import SearchResultPreview from './SearchResultPreview';
 import { buildUrl } from '@utils/url-builder';
+import { withBuildId } from '@utils/build-id';
 import { resolveIconUrl } from '@utils/icon';
 import {
   applyActiveFilter,
@@ -212,7 +213,8 @@ export default function SearchModal() {
     setIsLoadingSearchIndex(true);
     setSearchIndexLoadError(null);
 
-    const apiUrl = buildUrl('/api/search-index.json', true);
+    // With the build, so a new deploy doesn't get a cached copy of the last one's index
+    const apiUrl = withBuildId(buildUrl('/api/search-index.json', true));
 
     fetch(apiUrl)
       .then((response) => {

@@ -189,6 +189,12 @@ export default defineConfig({
       __EC_TRAILING_SLASH__: JSON.stringify(config.trailingSlash === true),
       __EC_BASE__: JSON.stringify(base),
       __EC_SEARCH_TYPE__: JSON.stringify(searchType),
+      /**
+       * Changes with every build. The sidebar and search data are cached by browsers and CDNs
+       * for up to a day, so their URLs carry it: a new deploy fetches new data straight away,
+       * rather than a cached copy from before it (e.g. without a schema added since).
+       */
+      __EC_BUILD_ID__: JSON.stringify(Date.now().toString(36)),
     },
     server: {
       fs: getDevServerFileSystem({ projectDirectory }),
