@@ -8,6 +8,10 @@ import type {
 } from "elkjs/lib/elk-api";
 import { getEdgeLabelSize } from "./utils/utils";
 import { DEAD_LETTER_HANDLE } from "./dead-letter";
+import {
+  addAnnotationLayoutGroups,
+  removeAnnotationLayoutGroups,
+} from "./flow-annotations";
 
 export type LayoutGraph = { nodes: Node[]; edges: Edge[] };
 export type LayoutSize = { width: number; height: number };
@@ -130,6 +134,17 @@ const getElk = async () => {
  * relative to their group. Groups are sized to fit their children.
  */
 export const layoutWithElk = async (
+  graph: LayoutGraph,
+  options: { sizeOf?: (node: Node) => LayoutSize } = {},
+): Promise<LayoutGraph> => {
+  // A flow's annotations are laid out as groups, so their steps stay together
+  const nodes = addAnnotationLayoutGroups(graph.nodes);
+  if (nodes === graph.nodes) return layoutElkGraph(graph, options);
+  const laidOut = await layoutElkGraph({ nodes, edges: graph.edges }, options);
+  return { ...laidOut, nodes: removeAnnotationLayoutGroups(laidOut.nodes) };
+};
+
+const layoutElkGraph = async (
   { nodes, edges }: LayoutGraph,
   { sizeOf = getNodeSize }: { sizeOf?: (node: Node) => LayoutSize } = {},
 ): Promise<LayoutGraph> => {

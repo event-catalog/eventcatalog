@@ -105,8 +105,18 @@ const flowStepSchema = z
     }
   });
 
+// A note pinned to some of the flow's steps, drawn as a box around them.
+// Same rules as core's flowAnnotationSchema (utils/collections/flow-step-schema.ts).
+const flowAnnotationSchema = z.object({
+  title: z.string(),
+  description: z.string().optional(),
+  color: z.enum(['gray', 'blue', 'purple', 'pink', 'red', 'orange', 'amber', 'green', 'teal']).optional(),
+  steps: z.array(z.union([z.string(), z.number()])).min(1),
+});
+
 export const flowSchema = z
   .object({
     steps: z.array(flowStepSchema),
+    annotations: z.array(flowAnnotationSchema).optional(),
   })
   .merge(baseSchema);

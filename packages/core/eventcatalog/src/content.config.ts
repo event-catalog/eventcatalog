@@ -12,7 +12,7 @@ import config from '@config';
 import { schemaLoader } from './utils/collections/schema-loader';
 import { globWithSafeWatcher, withFederatedContent, withIgnoredBuildArtifacts } from './utils/collections/glob-loader';
 import { withExtensionProperties } from './utils/collections/extension-properties';
-import { flowStepSchema } from './utils/collections/flow-step-schema';
+import { flowAnnotationSchema, flowStepSchema } from './utils/collections/flow-step-schema';
 import { pointer } from './utils/collections/pointer-schema';
 
 // Custom pages and resource docs collections
@@ -253,6 +253,7 @@ const flows = defineCollection({
           })
           .optional(),
         steps: z.array(flowStepSchema),
+        annotations: z.array(flowAnnotationSchema).optional(),
       })
       .extend(baseSchema.shape)
   ),

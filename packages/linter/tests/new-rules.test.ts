@@ -781,6 +781,28 @@ describe('refs/flow-step-exists', () => {
       }),
     ]);
   });
+
+  it('reports an annotation on a step that is not in the flow', () => {
+    const errors = validateFlowSteps([
+      createParsedFile('flow', 'order-flow', {
+        id: 'order-flow',
+        version: '1.0.0',
+        steps: [
+          { id: 'start', title: 'Start', next_step: 1 },
+          { id: 1, title: 'Payment' },
+        ],
+        annotations: [{ title: 'Fallback', steps: ['start', 1, 'retyr'] }],
+      }),
+    ]);
+
+    expect(errors).toEqual([
+      expect.objectContaining({
+        rule: 'refs/flow-step-exists',
+        field: 'annotations[0].steps[2]',
+        message: 'Annotation "Fallback" is on step "retyr", but the flow has no step with that id.',
+      }),
+    ]);
+  });
 });
 
 describe('refs/channel-exists for flow steps', () => {

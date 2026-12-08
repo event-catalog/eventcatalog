@@ -57,6 +57,8 @@ import {
 import VisualiserSearch, { type VisualiserSearchRef } from "./VisualiserSearch";
 import StepWalkthrough from "./StepWalkthrough";
 import WalkthroughBadges from "./WalkthroughBadges";
+import FlowAnnotations from "./FlowAnnotations";
+import { getFlowAnnotationGroups } from "../utils/flow-annotations";
 import CanvasToolbar from "./CanvasToolbar";
 import SwimlanePicker from "./SwimlanePicker";
 import DiagramBackground from "./DiagramBackground";
@@ -2502,6 +2504,13 @@ const NodeGraphBuilder = ({
     [nodeIdsKey],
   );
 
+  // Notes an author pinned to some of a flow's steps, drawn as boxes around
+  // them. They only change when nodes are added or removed (a sub-flow expanded).
+  const flowAnnotationGroups = useMemo(
+    () => getFlowAnnotationGroups(nodes),
+    [nodeIdsKey],
+  );
+
   // Collect notes across all nodes for the dropdown menu item.
   // Notes don't change during drag — use nodeIdsKey for stability.
   const allNoteGroups = useMemo(() => {
@@ -3003,6 +3012,11 @@ const NodeGraphBuilder = ({
                 />
               </Panel>
             )}
+            <FlowAnnotations
+              groups={flowAnnotationGroups}
+              onDragStart={startInteraction}
+              onDragEnd={endInteraction}
+            />
             {isFlowGraph && showFlowWalkthrough && (
               <WalkthroughBadges trail={walkthroughTrail} />
             )}

@@ -7,14 +7,7 @@ import React, {
   useRef,
   memo,
 } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Play,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { ChevronRight, ExternalLink, Play, RotateCcw, X } from "lucide-react";
 import type { Edge } from "@xyflow/react";
 import { buildUrl } from "../utils/url-builder";
 import { isTyping } from "../utils/keyboard";
@@ -117,15 +110,25 @@ const getStepInfo = (node: CustomNode) => {
   };
 };
 
+// Neutral, as Vercel's (and the diagram's toolbar): the main action filled in the text colour, the rest grey on hover.
+// (Colour-mixes: the visualiser's colour variables are comma-separated, so `rgb(var(--x) / a)` doesn't work in them.
+// Written out in full, as Tailwind only finds class names that are in the source as they are.)
 // Small, as the walkthrough sits over the flow
 const BUTTON =
-  "flex items-center justify-center gap-1 h-7 text-xs rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ec-accent))] transition-colors";
-// Neutral, as Vercel's (and the diagram's toolbar): the main action filled in the text colour, the rest grey on hover.
-// (Colour-mixes: the visualiser's colour variables are comma-separated, so `rgb(var(--x) / a)` doesn't work in them)
-const PRIMARY_BUTTON = `${BUTTON} px-2.5 font-medium text-[rgb(var(--ec-page-bg))] bg-[rgb(var(--ec-page-text))] hover:opacity-85`;
-const QUIET_BUTTON = `${BUTTON} px-2 font-medium text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-page-text))] hover:bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_6%,transparent)]`;
+  "flex items-center justify-center gap-1.5 h-7 text-xs font-medium rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,rgb(var(--ec-page-text))_30%,transparent)]";
+const PRIMARY_BUTTON = `${BUTTON} pl-2.5 pr-1.5 text-[rgb(var(--ec-page-bg))] bg-[rgb(var(--ec-page-text))] hover:opacity-85`;
+const QUIET_BUTTON = `${BUTTON} pl-1.5 pr-2.5 text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-page-text))] hover:bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_6%,transparent)]`;
 const ICON_BUTTON =
-  "flex items-center justify-center w-6 h-6 rounded-md text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-page-text))] hover:bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_6%,transparent)]";
+  "flex items-center justify-center w-6 h-6 rounded-md text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-page-text))] hover:bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_6%,transparent)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,rgb(var(--ec-page-text))_30%,transparent)]";
+// The key that does the same, on its button
+const KEY =
+  "flex items-center justify-center min-w-4 h-4 px-1 rounded-[4px] font-mono text-[10px] leading-none";
+const QUIET_KEY = `${KEY} border border-[color-mix(in_srgb,rgb(var(--ec-page-text))_14%,transparent)] text-[rgb(var(--ec-page-text-muted))]`;
+const PRIMARY_KEY = `${KEY} bg-[color-mix(in_srgb,rgb(var(--ec-page-bg))_18%,transparent)]`;
+const CARD =
+  "ml-12 w-[340px] rounded-xl border border-[color-mix(in_srgb,rgb(var(--ec-page-text))_12%,transparent)] bg-[rgb(var(--ec-card-bg))] shadow-[0_1px_1px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.22)]";
+// Past this many steps the progress is one bar rather than a segment per step
+const MAX_SEGMENTS = 28;
 
 export default memo(function StepWalkthrough({
   nodes,
@@ -237,15 +240,13 @@ export default memo(function StepWalkthrough({
   const start = useCallback(() => {
     if (startNodeId) goTo([startNodeId]);
   }, [startNodeId, goTo]);
-  // At a branch, the way on picked in the dropdown (the first to start with)
-  const [selectedPath, setSelectedPath] = useState(0);
-  useEffect(() => setSelectedPath(0), [currentNodeId]);
+  // The only way on, or at a branch the one picked
   const next = useCallback(
-    (index = selectedPath) => {
+    (index = 0) => {
       const path = availablePaths[index];
       if (path) goTo([...trail, path.targetId]);
     },
-    [availablePaths, selectedPath, trail, goTo],
+    [availablePaths, trail, goTo],
   );
   const previous = useCallback(() => goTo(trail.slice(0, -1)), [trail, goTo]);
   const finish = useCallback(() => {
@@ -253,15 +254,18 @@ export default memo(function StepWalkthrough({
     onStepChange(null, true); // Zoom out to the whole flow again
   }, [onStepChange]);
 
-  // ←/→ to step through, 1–9 to pick a way on, Esc to stop
+  // ←/→ to step through (→ does nothing at a branch), 1–9 to pick a way on, Esc to stop
   const isWalking = trail.length > 0;
   useEffect(() => {
     if (!isWalking) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target)) return;
-      if (event.key === "ArrowRight") next();
-      else if (event.key === "ArrowLeft") previous();
+      // At a branch there's no Next: a way on is picked (clicked, or its number pressed)
+      if (event.key === "ArrowRight") {
+        if (availablePaths.length > 1) return;
+        next();
+      } else if (event.key === "ArrowLeft") previous();
       else if (event.key === "Escape") finish();
       else if (/^[1-9]$/.test(event.key) && availablePaths.length > 1)
         next(Number(event.key) - 1);
@@ -305,78 +309,58 @@ export default memo(function StepWalkthrough({
     return null;
   }
 
-  // Before starting: the same card as while walking (so starting doesn't
-  // change its size), naming the step the flow starts with
+  // Before starting: one small button, so the flow isn't covered until it's asked for
   if (!isWalking || !info) {
     return (
-      <div className="ml-12 w-[360px] rounded-lg border border-[rgb(var(--ec-page-border))] bg-[rgb(var(--ec-card-bg))] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_-8px_rgba(0,0,0,0.18)] overflow-hidden">
-        <div className="h-0.5 bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_8%,transparent)]" />
-        <div className="px-3 pt-2 pb-2">
-          {/* As tall as the step's title row (its icon buttons) */}
-          <div className="flex items-center gap-2 min-w-0 h-6">
-            <span className="flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-[rgb(var(--ec-page-text))] text-[rgb(var(--ec-page-bg))]">
-              <Play className="w-2.5 h-2.5 fill-current" />
-            </span>
-            <h3 className="flex-1 min-w-0 truncate text-sm font-semibold text-[rgb(var(--ec-page-text))]">
-              Walk through this flow
-            </h3>
-          </div>
-          <p className="mt-1 text-xs leading-snug text-[rgb(var(--ec-page-text-muted))] line-clamp-2">
-            Step through it one hop at a time
-            {startInfo ? `, starting at ${startInfo.title}.` : "."}
-          </p>
-          <div className="flex items-center justify-between gap-2 mt-2">
-            <span className="px-2 text-xs text-[rgb(var(--ec-page-text-muted))]">
-              {startSteps > 0 && `${startSteps} steps`}
-            </span>
-            <button
-              type="button"
-              onClick={start}
-              title="Start walking through the flow"
-              className={PRIMARY_BUTTON}
-            >
-              Start
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={start}
+        title={
+          startInfo
+            ? `Step through the flow one hop at a time, starting at ${startInfo.title}`
+            : "Step through the flow one hop at a time"
+        }
+        className="group ml-12 flex h-9 items-center gap-2 rounded-full border border-[color-mix(in_srgb,rgb(var(--ec-page-text))_12%,transparent)] bg-[rgb(var(--ec-card-bg))] pl-1.5 pr-3.5 shadow-[0_1px_1px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.22)] transition-[border-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,rgb(var(--ec-page-text))_28%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,rgb(var(--ec-page-text))_30%,transparent)]"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--ec-page-text))] text-[rgb(var(--ec-page-bg))] transition-transform duration-150 group-hover:scale-105">
+          <Play className="ml-px h-2.5 w-2.5 fill-current" />
+        </span>
+        <span className="text-[13px] font-medium tracking-[-0.01em] text-[rgb(var(--ec-page-text))]">
+          Walk through
+        </span>
+        {startSteps > 0 && (
+          <span className="font-mono text-[11px] tabular-nums text-[rgb(var(--ec-page-text-muted))]">
+            {startSteps} steps
+          </span>
+        )}
+      </button>
     );
   }
 
   const stepNumber = trail.length;
   const atEnd = availablePaths.length === 0;
   const isBranch = availablePaths.length > 1;
+  const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <div className="ml-12 w-[360px] rounded-lg border border-[rgb(var(--ec-page-border))] bg-[rgb(var(--ec-card-bg))] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_-8px_rgba(0,0,0,0.18)] overflow-hidden">
-      {/* Progress through the flow, on the way it's being walked */}
-      <div className="h-0.5 bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_8%,transparent)]">
-        <div
-          className="h-full bg-[rgb(var(--ec-page-text))] transition-[width] duration-300"
-          style={{ width: `${(stepNumber / totalSteps) * 100}%` }}
-        />
-      </div>
-
-      <div className="px-3 pt-2 pb-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[rgb(var(--ec-page-text-muted))]">
-            {stepNumber}/{totalSteps}
-          </span>
+    <div className={CARD}>
+      <div className="px-3.5 pt-3 pb-3">
+        {/* What kind of step it is, and how far through the flow (on the way it's being walked) */}
+        <div className="flex items-center gap-2 min-w-0 h-6">
           <span
-            className={`shrink-0 px-1.5 py-px rounded text-[9px] font-bold uppercase tracking-wide text-white ${info.colorClass}`}
-          >
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${info.colorClass}`}
+            aria-hidden
+          />
+          <span className="flex-1 min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.08em] text-[rgb(var(--ec-page-text-muted))]">
             {info.typeLabel}
           </span>
-          <h3
-            ref={titleRef}
-            className={`flex-1 min-w-0 text-sm font-semibold text-[rgb(var(--ec-page-text))] ${
-              expanded ? "break-words" : "truncate"
-            }`}
-            title={expanded ? undefined : info.title}
-          >
-            {info.title}
-          </h3>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[rgb(var(--ec-page-text-muted))]">
+            <span className="text-[rgb(var(--ec-page-text))]">
+              {pad(stepNumber)}
+            </span>
+            {" / "}
+            {pad(totalSteps)}
+          </span>
           {info.docsUrl && (
             <a
               href={info.docsUrl}
@@ -398,11 +382,44 @@ export default memo(function StepWalkthrough({
           </button>
         </div>
 
+        {/* A segment per step, filled as they're walked */}
+        <div className="mt-2 flex h-[3px] gap-[3px]">
+          {totalSteps <= MAX_SEGMENTS ? (
+            Array.from({ length: totalSteps }, (_, index) => (
+              <span
+                key={index}
+                className={`h-full flex-1 rounded-full transition-colors duration-300 ${
+                  index < stepNumber
+                    ? "bg-[rgb(var(--ec-page-text))]"
+                    : "bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_12%,transparent)]"
+                }`}
+              />
+            ))
+          ) : (
+            <span className="h-full flex-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_12%,transparent)]">
+              <span
+                className="block h-full rounded-full bg-[rgb(var(--ec-page-text))] transition-[width] duration-300"
+                style={{ width: `${(stepNumber / totalSteps) * 100}%` }}
+              />
+            </span>
+          )}
+        </div>
+
+        <h3
+          ref={titleRef}
+          className={`mt-3 text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[rgb(var(--ec-page-text))] ${
+            expanded ? "break-words" : "truncate"
+          }`}
+          title={expanded ? undefined : info.title}
+        >
+          {info.title}
+        </h3>
+
         {info.summary && (
           <p
             ref={summaryRef}
             onClick={isCut ? () => setExpanded(!expanded) : undefined}
-            className={`mt-1 text-xs leading-snug text-[rgb(var(--ec-page-text-muted))] ${
+            className={`mt-1 text-[13px] leading-[1.45] text-[rgb(var(--ec-page-text-muted))] ${
               expanded ? "max-h-40 overflow-y-auto" : "line-clamp-2"
             } ${isCut ? "cursor-pointer" : ""}`}
           >
@@ -410,7 +427,7 @@ export default memo(function StepWalkthrough({
           </p>
         )}
         {expanded && info.detail && (
-          <p className="mt-1.5 pt-1.5 border-t border-[rgb(var(--ec-page-border))] text-xs leading-snug text-[rgb(var(--ec-page-text-muted))] max-h-32 overflow-y-auto">
+          <p className="mt-2 pt-2 border-t border-[color-mix(in_srgb,rgb(var(--ec-page-text))_10%,transparent)] text-[13px] leading-[1.45] text-[rgb(var(--ec-page-text-muted))] max-h-32 overflow-y-auto">
             {info.detail}
           </p>
         )}
@@ -419,20 +436,56 @@ export default memo(function StepWalkthrough({
             type="button"
             onClick={() => setExpanded(!expanded)}
             aria-expanded={expanded}
-            className="mt-0.5 text-[11px] font-medium text-[rgb(var(--ec-page-text))] underline-offset-2 hover:underline"
+            className="mt-1 text-xs font-medium text-[rgb(var(--ec-page-text))] underline-offset-2 hover:underline"
           >
-            {expanded ? "Less" : "More"}
+            {expanded ? "Show less" : "Show more"}
           </button>
         )}
 
-        <div className="flex items-center justify-between gap-2 mt-2">
+        {/* A branch: each way on, picked by clicking it or pressing its number */}
+        {isBranch && (
+          <div className="mt-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,rgb(var(--ec-page-text))_10%,transparent)]">
+            {availablePaths.map((path, index) => {
+              const target = getStepInfo(path.targetNode).title;
+              return (
+                <button
+                  key={path.targetId}
+                  type="button"
+                  onClick={() => next(index)}
+                  title={`Go this way (${index + 1})`}
+                  className={`group flex w-full items-center gap-2 px-2 h-8 text-left text-xs transition-colors hover:bg-[color-mix(in_srgb,rgb(var(--ec-page-text))_5%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,rgb(var(--ec-page-text))_30%,transparent)] ${
+                    index > 0
+                      ? "border-t border-[color-mix(in_srgb,rgb(var(--ec-page-text))_10%,transparent)]"
+                      : ""
+                  }`}
+                >
+                  <kbd className={QUIET_KEY}>{index + 1}</kbd>
+                  <span className="min-w-0 flex-1 truncate">
+                    {path.label && (
+                      <span className="text-[rgb(var(--ec-page-text-muted))]">
+                        {path.label}
+                        {" → "}
+                      </span>
+                    )}
+                    <span className="font-medium text-[rgb(var(--ec-page-text))]">
+                      {target}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[rgb(var(--ec-page-text-muted))] opacity-0 transition-opacity group-hover:opacity-100" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 mt-3">
           <button
             type="button"
             onClick={previous}
             title="Back (←)"
             className={QUIET_BUTTON}
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
+            <kbd className={QUIET_KEY}>←</kbd>
             Back
           </button>
           {atEnd ? (
@@ -441,47 +494,24 @@ export default memo(function StepWalkthrough({
                 type="button"
                 onClick={start}
                 title="Walk through again"
-                className={QUIET_BUTTON}
+                className={`${QUIET_BUTTON} pl-2.5`}
               >
                 <RotateCcw className="w-3 h-3" />
                 Restart
               </button>
-              <button type="button" onClick={finish} className={PRIMARY_BUTTON}>
-                Finish
+              <button
+                type="button"
+                onClick={finish}
+                title="Finish (Esc)"
+                className={`${PRIMARY_BUTTON} pr-2.5`}
+              >
+                Done
               </button>
             </div>
           ) : isBranch ? (
-            // A branch: pick the way on (or press its number), then Next
-            <div className="flex items-center justify-end gap-1 flex-1 min-w-0">
-              <select
-                value={selectedPath}
-                onChange={(event) =>
-                  setSelectedPath(Number(event.target.value))
-                }
-                aria-label="Which way the flow goes next"
-                title="Which way next (or press its number)"
-                className="min-w-0 flex-1 max-w-[210px] h-7 pl-2 pr-6 text-xs truncate rounded-md border border-[rgb(var(--ec-input-border))] bg-[rgb(var(--ec-input-bg))] text-[rgb(var(--ec-input-text))] transition-[border-color,box-shadow] focus:outline-none focus:border-[color-mix(in_srgb,rgb(var(--ec-page-text))_40%,transparent)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,rgb(var(--ec-page-text))_10%,transparent)]"
-              >
-                {availablePaths.map((path, index) => {
-                  const target = getStepInfo(path.targetNode).title;
-                  return (
-                    <option key={path.targetId} value={index}>
-                      {index + 1}.{" "}
-                      {path.label ? `${path.label} → ${target}` : target}
-                    </option>
-                  );
-                })}
-              </select>
-              <button
-                type="button"
-                onClick={() => next()}
-                title="Next (→)"
-                className={PRIMARY_BUTTON}
-              >
-                Next
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <span className="text-xs text-[rgb(var(--ec-page-text-muted))]">
+              Pick a path
+            </span>
           ) : (
             <button
               type="button"
@@ -490,7 +520,7 @@ export default memo(function StepWalkthrough({
               className={PRIMARY_BUTTON}
             >
               Next
-              <ChevronRight className="w-3.5 h-3.5" />
+              <kbd className={PRIMARY_KEY}>→</kbd>
             </button>
           )}
         </div>

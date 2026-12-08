@@ -21,6 +21,14 @@ export {
   type FlowGroupBy,
   type FlowGroupStyle,
 } from "./swimlanes";
+// Notes pinned to a flow's steps (`annotations` in its frontmatter)
+export {
+  getFlowAnnotationGroups,
+  FLOW_ANNOTATION_COLORS,
+  type FlowAnnotation,
+  type FlowAnnotationColor,
+  type FlowAnnotationGroup,
+} from "./flow-annotations";
 export { DIAGRAM_FIT_VIEW_OPTIONS } from "./fit-view";
 // Memoizing custom nodes (ignoring their position, which React Flow passes on every frame they move)
 export { memoNode } from "./node-memo";

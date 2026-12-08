@@ -115,3 +115,25 @@ export const flowStepSchema = withExtensionProperties(
     });
   }
 });
+
+/**
+ * A note pinned to some of a flow's steps, drawn on the diagram as a titled box
+ * around them, so context about those steps sits next to them rather than in the
+ * page's text:
+ *
+ *   annotations:
+ *     - title: Fallback mechanism
+ *       description: Only runs when the primary payment gateway fails.
+ *       color: red
+ *       steps: [step-3, step-4]
+ *
+ * The linter checks flows with its own copy of these rules
+ * (packages/linter/src/schemas/flow.ts): keep the two in sync.
+ */
+export const flowAnnotationSchema = z.object({
+  title: z.string(),
+  description: z.string().optional(),
+  /** The colour of its box (amber when not set). The visualiser has the colours themselves (FLOW_ANNOTATION_COLORS). */
+  color: z.enum(['gray', 'blue', 'purple', 'pink', 'red', 'orange', 'amber', 'green', 'teal']).optional(),
+  steps: z.array(z.union([z.string(), z.number()])).min(1),
+});

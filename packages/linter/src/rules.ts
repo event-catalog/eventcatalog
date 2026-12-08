@@ -70,7 +70,7 @@ export const RULE_CATEGORIES: RuleCategory[] = [
       { name: 'refs/container-exists', description: 'Containers referenced in writesTo/readsFrom exist', default: 'error' },
       {
         name: 'refs/flow-step-exists',
-        description: "A flow step's next_step / next_steps point at steps in the flow",
+        description: "A flow step's next_step / next_steps, and its annotations' steps, point at steps in the flow",
         default: 'error',
       },
       {

@@ -37,3 +37,4 @@ export {
   getChannelType,
   type ChannelKind,
 } from "./utils/channel-types";
+export { FLOW_ANNOTATION_COLORS } from "./utils/flow-annotations";
