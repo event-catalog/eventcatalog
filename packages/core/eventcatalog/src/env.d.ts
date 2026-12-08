@@ -3,6 +3,7 @@
 declare const __EC_TRAILING_SLASH__: boolean;
 declare const __EC_BASE__: string;
 declare const __EC_SEARCH_TYPE__: 'resource' | 'indexed';
+declare const __EC_BUILD_ID__: string;
 
 declare module '@catalog/styles';
 

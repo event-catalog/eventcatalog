@@ -15,12 +15,14 @@
 <script>
   import { setSidebarData, sidebarStore } from '@stores/sidebar-store';
   import { buildUrl } from '@utils/url-builder';
+  import { withBuildId } from '@utils/build-id';
 
   // Only fetch if we haven't already loaded the data. Fetched straight away rather than when
   // the browser is idle: the sidebar's first paint comes from the server (see SideNav.astro),
   // but drilling down and search wait on this data
   if (!sidebarStore.get()) {
-    fetch(buildUrl('/api/sidebar-data.json', true))
+    // With the build, so a new deploy doesn't get a cached copy of the last one's data
+    fetch(withBuildId(buildUrl('/api/sidebar-data.json', true)))
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Failed to fetch sidebar data: ${response.status}`);
