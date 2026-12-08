@@ -1,5 +1,27 @@
 # @eventcatalog/visualiser
 
+## 5.6.0
+
+### Minor Changes
+
+- 0ef2884: feat(core): set your own label and description on diagram edges with `edge`
+
+  A service's (or agent's) `sends` and `receives` entries take an `edge` with a `label`, shown on the edge in place of EventCatalog's wording (e.g. "publishes event"), and a `description`, shown when the label is hovered. Systems' `relationships` and `actors` take `edge` too; their flat `label` still works, and `edge.label` wins when both are given.
+
+  ```yaml
+  sends:
+    - id: payment-requested
+      edge:
+        label: charges card
+        description: Asks Stripe to charge the customer once an order is confirmed.
+  ```
+
+  The words show on service, message, channel, domain and system diagrams, in Mermaid exports and on Studio canvases (opened from a diagram or added from the catalog). The SDK keeps `edge` when adding messages to resources and in federation indexes, the linter accepts it, and the HTML export reads a system relationship's or actor's words from it.
+
+- 547f6f5: Flows can pin notes to their steps with `annotations` in the frontmatter (a title, the steps it covers, and optionally a description and a colour). The flow diagram keeps those steps together and draws a tinted box around them, with the title above it and the description shown when the title is hovered or focused. Dragging the title moves the steps in the box. The linter reports annotations on steps that aren't in the flow, and the SDK's `Flow` type has `annotations`.
+
+  The flow walkthrough has a new look: it starts as a small "Walk through" button, shows a segment per step as progress, lists the ways on at a branch (click one or press its number), and shows the keys for Back and Next on their buttons.
+
 ## 5.5.1
 
 ### Patch Changes
