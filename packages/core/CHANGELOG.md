@@ -1,5 +1,11 @@
 # @eventcatalog/core
 
+## 5.22.2
+
+### Patch Changes
+
+- 9545006: fix(core): draw other services once, at their current version, in service, system, domain and message diagrams. Archived versions of other services were each drawn as a separate node.
+
 ## 5.22.1
 
 ### Patch Changes
