@@ -9,6 +9,7 @@ import Badge from '@components/Badge.astro';
 import DocsBreadcrumb from '@components/DocsBreadcrumb.astro';
 
 import { getOwner } from '@utils/collections/owners';
+import { withBadgeIcons } from '@utils/badges';
 import { buildUrl, buildEditUrlForResource } from '@utils/url-builder';
 import { resourceToCollectionMap } from '@utils/collections/util';
 import { getMDXComponentsByName, parseMdxBooleanProp } from '@utils/markdown';
@@ -83,7 +84,8 @@ const ownersList = filteredOwners.map((o) => ({
   href: buildUrl(`/docs/${o.collection}/${o.data.id}`),
 }));
 
-const badges = doc?.badges || [];
+// Frontmatter gives an icon's name; Badge needs the component that draws it
+const badges = withBadgeIcons(doc?.badges);
 
 const normalizeSlug = (s: string | undefined) => (s || '').replace(/^\//, '').replace(/^docs\//, '');
 const currentSlugNorm = normalizeSlug(currentSlug);

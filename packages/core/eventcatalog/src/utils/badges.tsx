@@ -31,3 +31,14 @@ export function getIconSvg(iconName: string): string | undefined {
   const Icon = getIcon(iconName);
   return Icon ? renderToStaticMarkup(createElement(Icon as any, { 'aria-hidden': true })) : undefined;
 }
+
+/**
+ * Badges from frontmatter with their `icon` (a Heroicon's or protocol's name) swapped for the component that draws it,
+ * so `<Badge />` can render it. An icon it doesn't know is dropped, leaving the badge without one
+ */
+export function withBadgeIcons<T extends { icon?: unknown }>(badges: T[] = []): (Omit<T, 'icon'> & { icon: any })[] {
+  return badges.map((badge) => ({
+    ...badge,
+    icon: typeof badge.icon === 'string' ? getIcon(badge.icon) : (badge.icon ?? null),
+  }));
+}
