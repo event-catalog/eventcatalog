@@ -35,6 +35,7 @@ import { clearCatalogCache, hasLegacyCatalogRuntime, prepareCatalogRuntime } fro
 import { getRuntimePaths } from '../eventcatalog/integrations/runtime-paths.mjs';
 import { createAstroDevLineFilter, createAstroLineFilter } from './astro-output';
 import { getAstroConfigPath } from './astro-config-path';
+import { ASTRO_ENV } from './astro-env';
 import {
   federateCatalog,
   FederationConflictError,
@@ -243,9 +244,7 @@ const runCommandWithFilteredOutput = async ({
       cwd,
       env: {
         ...process.env,
-        // Astro sends usage data (commands, config, machine details) to Astro by default: turn it off
-        // for everyone using EventCatalog
-        ASTRO_TELEMETRY_DISABLED: '1',
+        ...ASTRO_ENV,
         ...env,
       },
       stdio: ['inherit', 'pipe', 'pipe'],
