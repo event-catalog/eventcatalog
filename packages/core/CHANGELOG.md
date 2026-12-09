@@ -1,5 +1,11 @@
 # @eventcatalog/core
 
+## 5.23.1
+
+### Patch Changes
+
+- fa723f7: fix(core): update parse5 to 8.1.1 to clear a high-severity denial-of-service advisory
+
 ## 5.23.0
 
 ### Minor Changes
