@@ -287,6 +287,7 @@ export const addMessageToContainer =
       throw new Error(`Cannot find container ${id} in the catalog`);
     }
     const extension = extname(containerPath.fullPath);
-    await rmContainerById(directory)(id, version, true);
+    // Only the version being rewritten: without a version, every version would be removed
+    await rmContainerById(directory)(id, container.version, true);
     await writeContainer(directory)(container, { path: containerPath.directory, format: extension === '.md' ? 'md' : 'mdx' });
   };

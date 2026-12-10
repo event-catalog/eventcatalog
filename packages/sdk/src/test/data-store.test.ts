@@ -611,6 +611,18 @@ describe('Data Store SDK', () => {
       expect((await getDataStore('orders-db')).sends).toBeUndefined();
     });
 
+    it('keeps the older versions of the data store when adding a message to the latest version', async () => {
+      await writeDataStore({ ...ordersDb, version: '0.0.1' });
+      await versionDataStore('orders-db');
+      await writeDataStore(ordersDb);
+
+      await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+
+      expect(fs.existsSync(path.join(CATALOG_PATH, 'containers/orders-db/versioned/0.0.1', 'index.mdx'))).toBe(true);
+      expect((await getDataStore('orders-db', '0.0.1')).sends).toBeUndefined();
+      expect((await getDataStore('orders-db')).sends).toEqual([{ id: 'OrderRowChanged', version: '1.0.0' }]);
+    });
+
     it('throws for a direction other than sends or receives', async () => {
       await writeDataStore(ordersDb);
 

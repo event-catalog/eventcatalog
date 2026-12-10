@@ -1373,7 +1373,8 @@ describe('containers on domain diagrams', () => {
   // Two of the Orders domain's systems share the order history database
   const historyDatabase = entry('containers', 'HistoryDatabase');
   const historyService = entry('services', 'HistoryService', { writesTo: [historyDatabase] });
-  const returnsService = entry('services', 'ReturnsService', { writesTo: [historyDatabase] });
+  // It also reads the database Orders and Billing both write to
+  const returnsService = entry('services', 'ReturnsService', { writesTo: [historyDatabase], readsFrom: [sharedDatabase] });
   const orderSystem = entry('systems', 'OrderSystem', {
     services: [orderService, historyService],
     containers: [ordersDatabase],
@@ -1401,7 +1402,8 @@ describe('containers on domain diagrams', () => {
       expect(ownerOf('HistoryDatabase')).toBe('Orders/-');
     });
 
-    it('a container written to from more than one domain belongs to none of them', () => {
+    it('a container written to from more than one domain belongs to none of them, even when only one of them reads it', () => {
+      // ReturnsService (Orders) is its only reader
       expect(ownerOf('SharedDatabase')).toBeUndefined();
     });
 

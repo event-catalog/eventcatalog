@@ -366,6 +366,8 @@ const addContainerOwnersFromServices = (domains: any[], owners: Owners, containe
     )
   );
   const ownerKey = (owner: { domain: any; system?: any }) => `${owner.domain.data.id}/${owner.system?.data.id ?? ''}`;
+  // Containers something writes to: readers never place these, even when their writers leave them unowned
+  const written = new Set<string>();
   (['writesTo', 'readsFrom'] as const).forEach((key) => {
     const placedBy = new Map<string, Map<string, { domain: any; system?: any }>>();
     services.forEach((service, serviceId) => {
@@ -377,6 +379,8 @@ const addContainerOwnersFromServices = (domains: any[], owners: Owners, containe
         .forEach((container) => {
           const containerId = generateIdForNode(container);
           if (owners.has(containerId)) return;
+          if (key === 'writesTo') written.add(containerId);
+          else if (written.has(containerId)) return;
           placedBy.set(containerId, (placedBy.get(containerId) ?? new Map()).set(ownerKey(owner), owner));
         });
     });
