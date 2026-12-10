@@ -1,5 +1,12 @@
 # @eventcatalog/core
 
+## 5.23.2
+
+### Patch Changes
+
+- 911dbf5: fix(core): show badge icons on custom documentation pages
+- 6388800: fix(core): stop showing Astro's "new version available" notice when running EventCatalog
+
 ## 5.23.1
 
 ### Patch Changes
