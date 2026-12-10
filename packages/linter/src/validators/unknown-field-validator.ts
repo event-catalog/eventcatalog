@@ -170,7 +170,8 @@ export const collectUnknownKeys = (schema: z.ZodTypeAny, value: unknown, path = 
 };
 
 // ---------------------------------------------------------------------------
-// Cross-resource hints ("`sends` is a service property, not valid on an event")
+// Cross-resource hints ("`relationships` is valid on system resources, but not on service resources"), worked out from
+// the schemas, so a property several resources share (e.g. `sends` on services, agents, domains and containers) lists them
 // ---------------------------------------------------------------------------
 
 const topLevelKeysByType: Partial<Record<ResourceType, Set<string>>> = {};
