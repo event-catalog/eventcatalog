@@ -23,17 +23,18 @@ if (!props) return Astro.rewrite('/404');
 const { data } = props as CollectionEntry<CollectionMessageTypes>;
 const currentMessage = props as CollectionEntry<CollectionMessageTypes>;
 
-const [events, commands, queries, services, agents, domains] = await Promise.all([
+const [events, commands, queries, services, agents, domains, containers] = await Promise.all([
   getCollection('events'),
   getCollection('commands'),
   getCollection('queries'),
   getCollection('services'),
   getCollection('agents'),
   getCollection('domains'),
+  getCollection('containers'),
 ]);
 
 const allMessages = [...events, ...commands, ...queries] as CollectionEntry<CollectionMessageTypes>[];
-const receivers = [...services, ...agents, ...domains] as MessageReceiver[];
+const receivers = [...services, ...agents, ...domains, ...containers] as MessageReceiver[];
 
 const triggeredByRows = groupMessageLineageGraphs(
   getTriggeredByOfMessage(receivers, currentMessage, allMessages).map((relation) =>
@@ -53,6 +54,7 @@ const resourceTypeByCollection = {
   services: 'service',
   domains: 'domain',
   agents: 'agent',
+  containers: 'container',
 } as const;
 const resourceType = (resource: CollectionEntry<CollectionMessageTypes> | MessageReceiver) =>
   resourceTypeByCollection[resource.collection];

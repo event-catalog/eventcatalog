@@ -13,6 +13,12 @@ purpose: System of record for orders
 classification: confidential
 retention: 7y
 residency: eu-west-1
+sends:
+  - id: order-row-changed
+    version: 1.0.0
+    to:
+      - id: ordering.order-database-cdc
+        delivery_mode: pull
 styles:
   icon: /icons/database/postgresql.svg
 ---

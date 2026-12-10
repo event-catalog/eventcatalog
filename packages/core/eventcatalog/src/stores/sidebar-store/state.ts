@@ -510,80 +510,55 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     {} as Record<string, NavNode | string>
   );
 
-  const [rawAgents, rawServices, rawDomains] = await Promise.all([
+  const [rawAgents, rawServices, rawDomains, rawContainers] = await Promise.all([
     getCollection('agents'),
     getCollection('services'),
     getCollection('domains'),
+    getCollection('containers'),
   ]);
-  const messageReceivers = [...rawServices, ...rawAgents, ...rawDomains];
+  const messageReceivers = [...rawServices, ...rawAgents, ...rawDomains, ...rawContainers];
 
-  // Compute channels for each service from raw sends[].to / receives[].from pointers
+  // The channels each service, agent and container sends to and receives from, from the raw sends[].to and
+  // receives[].from pointers (hydration replaces the pointers with their messages)
   const channelMap = createVersionedMap(channels);
-  const serviceChannelsMap = new Map<string, CollectionEntry<'channels'>[]>();
+  const getChannelsByResource = (
+    resources: { data: { id: string; version: string } }[],
+    rawResources: {
+      data: {
+        id: string;
+        version: string;
+        sends?: { to?: { id: string; version?: string }[] }[];
+        receives?: { from?: { id: string; version?: string }[] }[];
+      };
+    }[]
+  ) => {
+    const channelsByResource = new Map<string, CollectionEntry<'channels'>[]>();
+    for (const resource of resources) {
+      const raw = rawResources.find((r) => r.data.id === resource.data.id && r.data.version === resource.data.version);
+      if (!raw) continue;
 
-  for (const service of services) {
-    const rawService = rawServices.find((s) => s.data.id === service.data.id && s.data.version === service.data.version);
-    if (!rawService) continue;
+      const pointers = [
+        ...(raw.data.sends ?? []).flatMap((send) => send.to ?? []),
+        ...(raw.data.receives ?? []).flatMap((receive) => receive.from ?? []),
+      ];
 
-    const pointers: Array<{ id: string; version?: string }> = [];
-    for (const send of rawService.data.sends ?? []) {
-      for (const ch of send.to ?? []) {
-        pointers.push({ id: ch.id, version: ch.version });
+      const seen = new Set<string>();
+      const resolved: CollectionEntry<'channels'>[] = [];
+      for (const pointer of pointers) {
+        const key = `${pointer.id}-${pointer.version ?? 'latest'}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const match = findInMap(channelMap, pointer.id, pointer.version);
+        if (match) resolved.push(match as CollectionEntry<'channels'>);
       }
-    }
-    for (const receive of rawService.data.receives ?? []) {
-      for (const ch of receive.from ?? []) {
-        pointers.push({ id: ch.id, version: ch.version });
-      }
-    }
 
-    const seen = new Set<string>();
-    const resolved: CollectionEntry<'channels'>[] = [];
-    for (const pointer of pointers) {
-      const key = `${pointer.id}-${pointer.version ?? 'latest'}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const match = findInMap(channelMap, pointer.id, pointer.version);
-      if (match) resolved.push(match as CollectionEntry<'channels'>);
+      if (resolved.length > 0) channelsByResource.set(`${resource.data.id}:${resource.data.version}`, resolved);
     }
-
-    if (resolved.length > 0) {
-      serviceChannelsMap.set(`${service.data.id}:${service.data.version}`, resolved);
-    }
-  }
-
-  const agentChannelsMap = new Map<string, CollectionEntry<'channels'>[]>();
-
-  for (const agent of agents) {
-    const rawAgent = rawAgents.find((a) => a.data.id === agent.data.id && a.data.version === agent.data.version);
-    if (!rawAgent) continue;
-
-    const pointers: Array<{ id: string; version?: string }> = [];
-    for (const send of rawAgent.data.sends ?? []) {
-      for (const ch of send.to ?? []) {
-        pointers.push({ id: ch.id, version: ch.version });
-      }
-    }
-    for (const receive of rawAgent.data.receives ?? []) {
-      for (const ch of receive.from ?? []) {
-        pointers.push({ id: ch.id, version: ch.version });
-      }
-    }
-
-    const seen = new Set<string>();
-    const resolved: CollectionEntry<'channels'>[] = [];
-    for (const pointer of pointers) {
-      const key = `${pointer.id}-${pointer.version ?? 'latest'}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const match = findInMap(channelMap, pointer.id, pointer.version);
-      if (match) resolved.push(match as CollectionEntry<'channels'>);
-    }
-
-    if (resolved.length > 0) {
-      agentChannelsMap.set(`${agent.data.id}:${agent.data.version}`, resolved);
-    }
-  }
+    return channelsByResource;
+  };
+  const serviceChannelsMap = getChannelsByResource(services, rawServices);
+  const agentChannelsMap = getChannelsByResource(agents, rawAgents);
+  const containerChannelsMap = getChannelsByResource(containers, rawContainers);
 
   const flowRefsByAgent = buildFlowReferencesByAgent({ flows, agents });
   const flowRefsByService = buildFlowReferencesByService({ flows, services });
@@ -622,7 +597,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
   );
 
   // Raw collections keep send/receive pointers (and their `fields`) which hydration strips.
-  const messagesWithFieldUsage = collectMessageIdsWithFieldUsage(rawAgents, rawServices, rawDomains);
+  const messagesWithFieldUsage = collectMessageIdsWithFieldUsage(rawAgents, rawServices, rawDomains, rawContainers);
 
   const flowRefsByMessage = buildFlowReferencesByMessage({
     flows,
@@ -664,7 +639,11 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     (acc, { container, owners }) => {
       const versionedKey = `container:${container.data.id}:${container.data.version}`;
       const sidebar = getSidebarForResource(customSidebars, container);
-      const node = buildContainerNode(container, owners, context, flowRefsByContainer.get(versionedKey) || [], { sidebar });
+      const containerChannels = containerChannelsMap.get(`${container.data.id}:${container.data.version}`) || [];
+      const node = buildContainerNode(container, owners, context, flowRefsByContainer.get(versionedKey) || [], {
+        sidebar,
+        channels: containerChannels,
+      });
       acc[versionedKey] = sidebar ? node : withArchitectureDecisionsSection(node, container, adrs);
       if (container.data.latestVersion === container.data.version) {
         // Store reference to versioned key instead of duplicating the full node
@@ -853,7 +832,8 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
   const visualiserEnabled = config?.visualiser?.enabled !== false;
 
   // What each channel connects, for its sidebar: the messages through it, and what sends to it and receives from it
-  const channelEndpoints = [...rawServices, ...rawAgents];
+  // (services, agents, and containers sending and receiving messages themselves)
+  const channelEndpoints = [...rawServices, ...rawAgents, ...rawContainers];
   const channelMessages = [...allEvents, ...allCommands, ...allQueries];
   const NODE_TYPE: Record<string, string> = {
     events: 'event',
@@ -861,6 +841,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     queries: 'query',
     services: 'service',
     agents: 'agent',
+    containers: 'container',
   };
   const keysOf = (entries: Array<{ collection: string; data: { id: string; version: string } }>) =>
     entries.flatMap((entry) =>

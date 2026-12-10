@@ -13,7 +13,7 @@ import {
   withReceivesText,
   withSendsText,
 } from './utils/utils';
-import { createTriggerMessageNode, getTriggerReceiverNodeData } from './message-node-graph';
+import { createTriggerMessageNode, getNodeType, getTriggerReceiverNodeData } from './message-node-graph';
 
 type Message = CollectionEntry<CollectionMessageTypes>;
 
@@ -75,7 +75,7 @@ export const buildMessageLineageGraph = ({
     },
     createNode({
       id: generateIdForNode(relation.receiver),
-      type: relation.receiver.collection,
+      type: getNodeType(relation.receiver),
       data: getTriggerReceiverNodeData(relation.receiver, mode),
       position: { x: 320, y: 0 },
     }),

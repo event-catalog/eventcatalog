@@ -46,6 +46,7 @@ const precomputeGroupExpansion = (
     serviceNodeId: string;
     services: any;
     agents: any;
+    containers: any;
     service: any;
     mode: string;
     channels: any;
@@ -69,6 +70,7 @@ const precomputeGroupExpansion = (
             targetChannels: channelRefs,
             services: opts.services,
             agents: opts.agents,
+            containers: opts.containers,
             currentNodes: [...opts.existingNodes, ...expandedNodes],
             target: opts.service,
             mode: opts.mode,
@@ -80,6 +82,7 @@ const precomputeGroupExpansion = (
             sourceChannels: channelRefs,
             services: opts.services,
             agents: opts.agents,
+            containers: opts.containers,
             currentNodes: [...opts.existingNodes, ...expandedNodes],
             source: opts.service,
             currentEdges: [...opts.existingEdges, ...expandedEdges],
@@ -191,8 +194,10 @@ export const getNodesAndEdges = async ({
     getCollection('containers'),
   ]);
 
-  // Other services are drawn at their current version, not once per archived version
+  // Other services (and containers sending or receiving messages themselves) are drawn at their current version, not
+  // once per archived version
   const services = allServices.filter(isCurrentVersion);
+  const currentContainers = containers.filter(isCurrentVersion);
   const resources = collection === 'agents' ? agents : allServices;
   const service = resources.find((service) => service.data.id === id && service.data.version === version);
 
@@ -274,7 +279,18 @@ export const getNodesAndEdges = async ({
         groupData.messages,
         groupData.messages.map((msg: any) => findPointerForMessage(msg)?.from || []),
         'receives',
-        { serviceNodeId, services, agents, service, mode, channels, channelMap, existingNodes: nodes, existingEdges: edges }
+        {
+          serviceNodeId,
+          services,
+          agents,
+          containers: currentContainers,
+          service,
+          mode,
+          channels,
+          channelMap,
+          existingNodes: nodes,
+          existingEdges: edges,
+        }
       );
 
       nodes.push({
@@ -328,6 +344,7 @@ export const getNodesAndEdges = async ({
         targetChannels: targetChannels,
         services,
         agents,
+        containers: currentContainers,
         currentNodes: nodes,
         target: service,
         mode,
@@ -497,7 +514,18 @@ export const getNodesAndEdges = async ({
         groupData.messages,
         groupData.messages.map((msg: any) => findPointerForMessage(msg)?.to || []),
         'sends',
-        { serviceNodeId, services, agents, service, mode, channels, channelMap, existingNodes: nodes, existingEdges: edges }
+        {
+          serviceNodeId,
+          services,
+          agents,
+          containers: currentContainers,
+          service,
+          mode,
+          channels,
+          channelMap,
+          existingNodes: nodes,
+          existingEdges: edges,
+        }
       );
 
       nodes.push({
@@ -551,6 +579,7 @@ export const getNodesAndEdges = async ({
         sourceChannels: sourceChannels,
         services,
         agents,
+        containers: currentContainers,
         currentNodes: nodes,
         source: service,
         currentEdges: edges,

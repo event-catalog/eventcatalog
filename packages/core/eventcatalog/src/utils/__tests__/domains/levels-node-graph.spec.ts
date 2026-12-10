@@ -24,8 +24,8 @@ const deliveryService = entry('services', 'DeliveryService');
 const checkout = entry('systems', 'Checkout', { services: [checkoutService] });
 const returns = entry('systems', 'Returns', { services: [] });
 const delivery = entry('systems', 'Delivery', { services: [deliveryService] });
-// Reviews domain: a service that isn't in a system
-const reviewService = entry('services', 'ReviewService');
+// Reviews domain: a service that isn't in a system, writing to its database
+const reviewService = entry('services', 'ReviewService', { writesTo: [entry('containers', 'ReviewDatabase')] });
 // Customer domain: no systems of its own, and a Loyalty subdomain with a system
 const loyaltyService = entry('services', 'LoyaltyService');
 const loyaltySystem = entry('systems', 'LoyaltySystem', { services: [loyaltyService] });
@@ -137,22 +137,47 @@ vi.mock('@utils/node-graphs/systems-node-graph', () => ({
 }));
 
 // The Review service's diagram: it publishes ReviewPosted (consumed by the
-// Delivery service, in another domain) and writes to its database
+// Delivery service, in another domain) and writes to its database. The
+// Notification service's: it receives ReviewPosted from the Review service
 vi.mock('@utils/node-graphs/services-node-graph', () => ({
-  getNodesAndEdges: () =>
-    Promise.resolve({
-      nodes: [
-        { id: 'ReviewService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
-        { id: 'ReviewPosted-1.0.0', type: 'events', position: { x: 0, y: 0 }, data: { message: { name: 'Review Posted' } } },
-        { id: 'DeliveryService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
-        { id: 'ReviewDatabase-1.0.0', type: 'data', position: { x: 0, y: 0 }, data: {} },
-      ],
-      edges: [
-        { id: 'posts', source: 'ReviewService-1.0.0', target: 'ReviewPosted-1.0.0' },
-        { id: 'consumes', source: 'ReviewPosted-1.0.0', target: 'DeliveryService-1.0.0' },
-        { id: 'writes', source: 'ReviewService-1.0.0', target: 'ReviewDatabase-1.0.0' },
-      ],
-    }),
+  getNodesAndEdges: ({ id }: { id: string }) =>
+    Promise.resolve(
+      id === 'NotificationService'
+        ? {
+            nodes: [
+              { id: 'ReviewService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
+              {
+                id: 'ReviewPosted-1.0.0',
+                type: 'events',
+                position: { x: 0, y: 0 },
+                data: { message: { name: 'Review Posted' } },
+              },
+              { id: 'NotificationService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
+            ],
+            edges: [
+              { id: 'posts', source: 'ReviewService-1.0.0', target: 'ReviewPosted-1.0.0' },
+              { id: 'notifies', source: 'ReviewPosted-1.0.0', target: 'NotificationService-1.0.0' },
+            ],
+          }
+        : {
+            nodes: [
+              { id: 'ReviewService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
+              {
+                id: 'ReviewPosted-1.0.0',
+                type: 'events',
+                position: { x: 0, y: 0 },
+                data: { message: { name: 'Review Posted' } },
+              },
+              { id: 'DeliveryService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: {} },
+              { id: 'ReviewDatabase-1.0.0', type: 'data', position: { x: 0, y: 0 }, data: {} },
+            ],
+            edges: [
+              { id: 'posts', source: 'ReviewService-1.0.0', target: 'ReviewPosted-1.0.0' },
+              { id: 'consumes', source: 'ReviewPosted-1.0.0', target: 'DeliveryService-1.0.0' },
+              { id: 'writes', source: 'ReviewService-1.0.0', target: 'ReviewDatabase-1.0.0' },
+            ],
+          }
+    ),
 }));
 
 // The Orders domain's context diagram: Checkout relates to the Carrier system
@@ -1329,5 +1354,126 @@ describe('collapseSystems', () => {
         { id: 'bridged-domain-Sales-1.0.0-domain-Finance-1.0.0', label: 'publishes Order Created' },
       ]);
     });
+  });
+});
+
+// Containers (data stores) belong to a domain and system like services do, and can send and receive messages
+// themselves (e.g. change data capture, a sink connector)
+describe('containers on domain diagrams', () => {
+  const ordersDatabase = entry('containers', 'OrdersDatabase');
+  const cartDatabase = entry('containers', 'CartDatabase');
+  const sharedDatabase = entry('containers', 'SharedDatabase');
+  const reportsDatabase = entry('containers', 'ReportsDatabase');
+  const warehouse = entry('containers', 'Warehouse');
+  const orderService = entry('services', 'OrderService', {
+    writesTo: [{ id: 'CartDatabase', version: '1.0.0' }, sharedDatabase],
+    readsFrom: [reportsDatabase],
+  });
+  const billingService = entry('services', 'BillingService', { writesTo: [sharedDatabase], readsFrom: [reportsDatabase] });
+  // Two of the Orders domain's systems share the order history database
+  const historyDatabase = entry('containers', 'HistoryDatabase');
+  const historyService = entry('services', 'HistoryService', { writesTo: [historyDatabase] });
+  // It also reads the database Orders and Billing both write to
+  const returnsService = entry('services', 'ReturnsService', { writesTo: [historyDatabase], readsFrom: [sharedDatabase] });
+  const orderSystem = entry('systems', 'OrderSystem', {
+    services: [orderService, historyService],
+    containers: [ordersDatabase],
+  });
+  const returnsSystem = entry('systems', 'ReturnsSystem', { services: [returnsService] });
+  const orders = entry('domains', 'Orders', { systems: [orderSystem, returnsSystem], services: [] });
+  const billing = entry('domains', 'Billing', { systems: [], services: [billingService] });
+
+  describe('collectOwners', () => {
+    const { owners } = collectOwners([orders, billing], [cartDatabase]);
+    const ownerOf = (id: string) => {
+      const owner = owners.get(`${id}-1.0.0`);
+      return owner && `${owner.domain.data.id}/${owner.system?.data.id ?? '-'}`;
+    };
+
+    it('a container a system lists belongs to that system', () => {
+      expect(ownerOf('OrdersDatabase')).toBe('Orders/OrderSystem');
+    });
+
+    it('a container no system lists belongs where the services writing to it are, resolving their pointers', () => {
+      expect(ownerOf('CartDatabase')).toBe('Orders/OrderSystem');
+    });
+
+    it("a container written to from two of a domain's systems belongs to the domain", () => {
+      expect(ownerOf('HistoryDatabase')).toBe('Orders/-');
+    });
+
+    it('a container written to from more than one domain belongs to none of them, even when only one of them reads it', () => {
+      // ReturnsService (Orders) is its only reader
+      expect(ownerOf('SharedDatabase')).toBeUndefined();
+    });
+
+    it('a container only read from more than one place belongs to none of them', () => {
+      expect(ownerOf('ReportsDatabase')).toBeUndefined();
+    });
+
+    it('a container nothing reads or writes (e.g. loaded by a sink connector) belongs to no domain', () => {
+      expect(ownerOf('Warehouse')).toBeUndefined();
+    });
+  });
+
+  it('an event a container sends is moved to the system the container is in', () => {
+    const nodes = new Map<string, any>([
+      ['consumer-group', { id: 'consumer-group', type: 'system-group' }],
+      ['database-group', { id: 'database-group', type: 'system-group' }],
+      ['Database', { id: 'Database', type: 'data', parentId: 'database-group' }],
+      ['Consumer', { id: 'Consumer', type: 'services', parentId: 'consumer-group' }],
+      ['RowChanged', { id: 'RowChanged', type: 'events', parentId: 'consumer-group' }],
+      ['Stream', { id: 'Stream', type: 'channels', parentId: 'consumer-group' }],
+    ]);
+
+    placeMessagesWithOwners(nodes, [
+      { id: 'publishes', source: 'Database', target: 'RowChanged' },
+      { id: 'through', source: 'RowChanged', target: 'Stream' },
+      { id: 'consumes', source: 'Stream', target: 'Consumer' },
+    ]);
+
+    expect(nodes.get('RowChanged').parentId).toBe('database-group');
+    expect(nodes.get('Stream').parentId).toBe('database-group');
+  });
+
+  it("another domain's container is shown as that domain, and one in no domain outside every box", () => {
+    // The Billing service consumes the Orders database's change events, and its events are loaded into the warehouse
+    const rowChanged = entry('events', 'OrderRowChanged');
+    const invoiced = entry('events', 'Invoiced');
+    const graph = {
+      nodes: [
+        { id: 'OrdersDatabase-1.0.0', type: 'data', position: { x: 0, y: 0 }, data: { data: ordersDatabase.data } },
+        { id: 'OrderRowChanged-1.0.0', type: 'events', position: { x: 0, y: 0 }, data: { message: rowChanged.data } },
+        { id: 'BillingService-1.0.0', type: 'services', position: { x: 0, y: 0 }, data: { service: billingService.data } },
+        { id: 'Invoiced-1.0.0', type: 'events', position: { x: 0, y: 0 }, data: { message: invoiced.data } },
+        { id: 'Warehouse-1.0.0', type: 'data', position: { x: 0, y: 0 }, data: { data: warehouse.data } },
+      ],
+      edges: [
+        { id: 'cdc', source: 'OrdersDatabase-1.0.0', target: 'OrderRowChanged-1.0.0' },
+        { id: 'consumes', source: 'OrderRowChanged-1.0.0', target: 'BillingService-1.0.0' },
+        { id: 'publishes', source: 'BillingService-1.0.0', target: 'Invoiced-1.0.0' },
+        { id: 'sinks', source: 'Invoiced-1.0.0', target: 'Warehouse-1.0.0' },
+      ],
+    };
+    const domains = [orders, billing];
+    const tree = buildDomainTree(billing, (id) => domains.find((d) => d.data.id === id));
+    const { owners, parentDomainOf } = collectOwners(domains);
+    const { nodes, edges } = buildDomainGraph({
+      tree,
+      owners,
+      parentDomainOf,
+      systems: [],
+      systemGraphs: [],
+      looseServices: [{ service: billingService, groupId: tree[0].groupId }],
+      serviceGraphs: [graph],
+      mode: 'full',
+      domains,
+      catalogServices: [orderService, billingService],
+    });
+
+    expect(nodes.has('OrdersDatabase-1.0.0')).toBe(false);
+    expect(edges.map((edge: any) => `${edge.source}->${edge.target}`)).toContain('domain-Orders-1.0.0->OrderRowChanged-1.0.0');
+    expect(nodes.get('Warehouse-1.0.0')?.parentId).toBeUndefined();
+    expect(nodes.get('BillingService-1.0.0')?.parentId).toBe('domain-group-Billing-1.0.0');
   });
 });

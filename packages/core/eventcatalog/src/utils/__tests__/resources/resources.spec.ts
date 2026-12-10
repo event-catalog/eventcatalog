@@ -205,6 +205,16 @@ describe('channel resources', () => {
     expect(getResourceRelationship({}, 'channels', 'agents', fraudAgent, withAgent)).toBe('receives-messages');
   });
 
+  it('lists containers that use the channel themselves (e.g. change data capture), and says what they do', () => {
+    const ordersDatabase = { collection: 'containers', ...resource('OrdersDatabase') };
+    const withContainer = { ...related, channelProducers: [...related.channelProducers, ordersDatabase] };
+
+    const groups = getResourceGroups({}, 'channels', withContainer);
+
+    expect(groups.find(({ collection }) => collection === 'containers')?.items).toEqual([ordersDatabase]);
+    expect(getResourceRelationship({}, 'channels', 'containers', ordersDatabase, withContainer)).toBe('produces-messages');
+  });
+
   it('makes a channel with services or messages eligible for a Resources page', () => {
     expect(hasResources({ data: {}, channelMessages: [orderCreated] }, 'channels')).toBe(true);
     expect(hasResources({ data: {} }, 'channels')).toBe(false);
@@ -253,6 +263,18 @@ describe('message resources', () => {
       flows: ['PlaceOrder'],
       commands: ['ReserveStock', 'CheckoutCart'],
     });
+  });
+
+  it('lists the containers that produce or consume a message themselves', () => {
+    const ordersDatabase = { collection: 'containers', ...resource('OrdersDatabase') };
+    const warehouse = { collection: 'containers', ...resource('Warehouse') };
+    const withContainers = { producers: [ordersDatabase], consumers: [warehouse] };
+
+    const groups = getResourceGroups(withContainers, 'events', {});
+
+    expect(groups.find(({ collection }) => collection === 'containers')?.items).toEqual([ordersDatabase, warehouse]);
+    expect(getResourceRelationship(withContainers, 'events', 'containers', ordersDatabase, {})).toBe('produces');
+    expect(getResourceRelationship(withContainers, 'events', 'containers', warehouse, {})).toBe('consumes');
   });
 
   it('makes a message with producers or consumers eligible for a Resources page', () => {

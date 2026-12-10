@@ -210,6 +210,7 @@ export const resourceCollectionSchema = z.enum([
   'channels',
   'entities',
   'data-products',
+  'containers',
 ]);
 
 export const visualiserCollectionSchema = z.enum(ARCHITECTURE_DIAGRAM_COLLECTIONS);
@@ -454,8 +455,9 @@ type MessagePointer = { id: string; version?: string };
 
 type MessageEntry = { collection: string; data: { id: string; version: string } };
 
-/** Resources that send and receive messages, and the collections that hold them */
-const MESSAGING_COLLECTIONS = ['services', 'agents', 'domains'] as const;
+/** Resources that send and receive messages, and the collections that hold them (containers do too, e.g. a database's
+ * change data capture or a sink connector loading a topic into a warehouse) */
+const MESSAGING_COLLECTIONS = ['services', 'agents', 'domains', 'containers'] as const;
 
 /** Old versions live in a versioned folder: what they send and receive is history, not the catalog today */
 /**
@@ -468,7 +470,7 @@ const pointsAtMessage = (pointer: MessagePointer, message: MessageEntry, latestV
   return versionMatches(message.data.version, pointer.version);
 };
 
-/** The services, agents and domains (latest versions) that send (or receive) this version of a message */
+/** The services, agents, domains and containers (latest versions) that send (or receive) this version of a message */
 const getResourcesThat = async (direction: 'sends' | 'receives', message: MessageEntry) => {
   const [latestMessage, ...collections] = await Promise.all([
     findEntry(message.collection, message.data.id),
@@ -487,12 +489,12 @@ const getResourcesThat = async (direction: 'sends' | 'receives', message: Messag
 };
 
 /**
- * The resources a domain or system is made of, with it: its services and agents, and for a domain its systems and
- * subdomains (and everything inside them)
+ * The resources a domain or system is made of, with it: its services and agents, for a system its data stores, and for a
+ * domain its systems and subdomains (and everything inside them)
  */
 const getResourcesInside = async (container: any) => {
-  const [domains, systems, services, agents] = await Promise.all(
-    (['domains', 'systems', 'services', 'agents'] as const).map((collection) => getCollection(collection))
+  const [domains, systems, services, agents, dataStores] = await Promise.all(
+    (['domains', 'systems', 'services', 'agents', 'containers'] as const).map((collection) => getCollection(collection))
   );
   const resolve = (entries: any[], pointers: MessagePointer[] = []) =>
     pointers
@@ -510,7 +512,7 @@ const getResourcesInside = async (container: any) => {
       ...resolve(agents, entry.data.agents),
       ...(entry.collection === 'domains'
         ? [...resolve(systems, entry.data.systems), ...resolve(domains, entry.data.domains)]
-        : []),
+        : resolve(dataStores, entry.data.containers)),
     ].forEach(visit);
   };
   visit(container);
@@ -867,6 +869,10 @@ export async function analyzeChangeImpact(params: { messageId: string; messageVe
       ).size,
       totalAgentsAffected: new Set(
         [...producers, ...consumers].filter((s) => s.collection === 'agents').map((s) => (s.data as any).id)
+      ).size,
+      // Containers sending or receiving the message themselves (e.g. change data capture, a sink connector)
+      totalDataStoresAffected: new Set(
+        [...producers, ...consumers].filter((s) => s.collection === 'containers').map((s) => (s.data as any).id)
       ).size,
       teamsAffected: Array.from(affectedOwners),
     },
@@ -1664,19 +1670,19 @@ export const toolDescriptions = {
   getResource:
     'Use this tool to get a specific resource from EventCatalog by its id. Returns the frontmatter and markdown documentation. Omit the version to get the latest version.',
   getMessagesProducedOrConsumedByResource:
-    'Use this tool to get the messages (events, commands, queries) a service, agent, domain or system sends and receives. Each message is resolved to its catalog id, version, name and summary; messages that are referenced but not documented in the catalog are marked notFound. For a domain or system, this includes what the services, agents, systems and subdomains inside it send and receive, and each message lists `by`: the resources that send or receive it (e.g. services/order-service). Omit the version to use the latest version of the resource.',
+    'Use this tool to get the messages (events, commands, queries) a service, agent, data store (container), domain or system sends and receives. Data stores can send and receive messages themselves, e.g. change data capture from a database, or a sink connector loading a topic into a warehouse. Each message is resolved to its catalog id, version, name and summary; messages that are referenced but not documented in the catalog are marked notFound. For a domain or system, this includes what the services, agents, data stores, systems and subdomains inside it send and receive, and each message lists `by`: the resources that send or receive it (e.g. services/order-service). Omit the version to use the latest version of the resource.',
   getSchemaForResource:
     'Use this tool to get the schema or specifications (openapi, asyncapi, graphql or generic specifications such as XML, JSON or YAML files) for a resource by its id and version',
   findResourcesByOwner:
     'Use this tool to find all resources (agents, services, events, commands, etc.) owned by a specific team or user',
   getProducersOfMessage:
-    'Use this tool to find which services, agents or domains produce (send) a specific message (event, command, or query). Only the latest versions of those resources are included.',
+    'Use this tool to find which services, agents, data stores (containers, e.g. change data capture from a database) or domains produce (send) a specific message (event, command, or query). Only the latest versions of those resources are included.',
   getConsumersOfMessage:
-    'Use this tool to find which services, agents or domains consume (receive) a specific message (event, command, or query). Only the latest versions of those resources are included.',
+    'Use this tool to find which services, agents, data stores (containers, e.g. a warehouse loaded by a sink connector) or domains consume (receive) a specific message (event, command, or query). Only the latest versions of those resources are included.',
   getC4Diagram:
     'Use this tool to get the C4 diagram (or likeC4) in EventCatalog. These files usually have a .c4 extension on them',
   analyzeChangeImpact:
-    'Use this tool to analyze the impact of changing a message. Returns all affected services, agents and domains (producers and consumers), the teams that own them, and the blast radius of the change',
+    'Use this tool to analyze the impact of changing a message. Returns all affected services, agents, data stores and domains (producers and consumers), the teams that own them, and the blast radius of the change',
   explainBusinessFlow:
     'Use this tool to get detailed information about a business flow (state machine). Returns the flow definition, steps, mermaid diagram if available, and related agents and services',
   getTeams:

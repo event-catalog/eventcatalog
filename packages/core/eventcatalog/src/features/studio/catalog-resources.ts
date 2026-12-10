@@ -64,19 +64,21 @@ const basics = ({ data }: { data: { id: string; version: string; name?: string; 
 });
 
 export const getCatalogResources = async (): Promise<{ resources: CatalogResource[]; relations: CatalogRelation[] }> => {
-  const [domains, systems, services, events, commands, queries, channels, containers, rawServices] = await Promise.all([
-    getDomains({ getAllVersions: false }),
-    getSystems({ getAllVersions: false }),
-    getServices({ getAllVersions: false }),
-    getEvents({ getAllVersions: false, hydrateServices: false }),
-    getCommands({ getAllVersions: false, hydrateServices: false }),
-    getQueries({ getAllVersions: false, hydrateServices: false }),
-    getChannels({ getAllVersions: false }),
-    getContainers({ getAllVersions: false }),
-    // The services as written: getServices replaces their sends and receives entries with the messages, dropping
-    // each entry's `edge`
-    getCollection('services'),
-  ]);
+  const [domains, systems, services, events, commands, queries, channels, containers, rawServices, rawContainers] =
+    await Promise.all([
+      getDomains({ getAllVersions: false }),
+      getSystems({ getAllVersions: false }),
+      getServices({ getAllVersions: false }),
+      getEvents({ getAllVersions: false, hydrateServices: false }),
+      getCommands({ getAllVersions: false, hydrateServices: false }),
+      getQueries({ getAllVersions: false, hydrateServices: false }),
+      getChannels({ getAllVersions: false }),
+      getContainers({ getAllVersions: false }),
+      // The services and containers as written: getServices and getContainers replace their sends and receives entries
+      // with the messages, dropping each entry's `edge`
+      getCollection('services'),
+      getCollection('containers'),
+    ]);
 
   const messages = [
     ...events.map((entry) => ({ entry, collection: 'events', type: 'event' })),
@@ -144,13 +146,29 @@ export const getCatalogResources = async (): Promise<{ resources: CatalogResourc
   const relations: CatalogRelation[] = [];
   const relate = (source: string, target: string, label?: string, description?: string) =>
     relations.push({ source, target, label, ...(description && { description }) });
-  const rawServiceOf = new Map(
-    (rawServices as { data: Record<string, any> }[]).map((entry) => [`${entry.data.id}@${entry.data.version}`, entry])
+  const rawEntryOf = new Map(
+    ([...rawServices, ...rawContainers] as { collection: string; data: Record<string, any> }[]).map((entry) => [
+      `${entry.collection}:${entry.data.id}@${entry.data.version}`,
+      entry,
+    ])
   );
-  // How the service's own sends or receives entry for a message says to draw its edge (blank words are ignored)
-  const edgeOf = (service: (typeof services)[number], key: 'sends' | 'receives', message: HydratedEntry) => {
-    const edge = findMessageEdge(rawServiceOf.get(`${service.data.id}@${service.data.version}`), key, message);
+  // How the service's (or container's) own sends or receives entry for a message says to draw its edge (blank words are
+  // ignored)
+  const edgeOf = (resource: HydratedEntry & { collection: string }, key: 'sends' | 'receives', message: HydratedEntry) => {
+    const raw = rawEntryOf.get(`${resource.collection}:${resource.data.id}@${resource.data.version}`);
+    const edge = findMessageEdge(raw, key, message);
     return [edge?.label?.trim() || undefined, edge?.description?.trim() || undefined] as const;
+  };
+  // A service's or container's messages, connected the way they flow: from what sends them, to what receives them
+  const relateMessages = (resource: HydratedEntry & { collection: string; data: Record<string, any> }, resourceKey: string) => {
+    for (const message of entries(resource.data.sends)) {
+      const collection = messageCollection.get(message.data.id);
+      if (collection) relate(resourceKey, keyOf(collection, message.data.id), ...edgeOf(resource, 'sends', message));
+    }
+    for (const message of entries(resource.data.receives)) {
+      const collection = messageCollection.get(message.data.id);
+      if (collection) relate(keyOf(collection, message.data.id), resourceKey, ...edgeOf(resource, 'receives', message));
+    }
   };
 
   for (const domain of domains) {
@@ -159,23 +177,19 @@ export const getCatalogResources = async (): Promise<{ resources: CatalogResourc
   }
   for (const system of systems) {
     for (const id of idsOf(system.data.services)) relate(keyOf('systems', system.data.id), keyOf('services', id), 'contains');
+    for (const id of idsOf(system.data.containers)) relate(keyOf('systems', system.data.id), keyOf('containers', id), 'contains');
   }
   for (const service of services) {
     const serviceKey = keyOf('services', service.data.id);
-    for (const message of entries(service.data.sends)) {
-      const collection = messageCollection.get(message.data.id);
-      if (collection) relate(serviceKey, keyOf(collection, message.data.id), ...edgeOf(service, 'sends', message));
-    }
-    for (const message of entries(service.data.receives)) {
-      const collection = messageCollection.get(message.data.id);
-      if (collection) relate(keyOf(collection, message.data.id), serviceKey, ...edgeOf(service, 'receives', message));
-    }
+    relateMessages(service as any, serviceKey);
     // A data store it both writes to and reads from is one connection (like the visualiser), not two on top of each other
     const reads = new Set(idsOf(service.data.readsFrom));
     const writes = new Set(idsOf(service.data.writesTo));
     for (const id of writes) relate(serviceKey, keyOf('containers', id), reads.has(id) ? 'reads and writes' : undefined);
     for (const id of reads) if (!writes.has(id)) relate(keyOf('containers', id), serviceKey);
   }
+  // Containers send and receive messages themselves too (e.g. change data capture, a sink connector)
+  for (const container of containers) relateMessages(container as any, keyOf('containers', container.data.id));
 
   return { resources, relations };
 };

@@ -9,7 +9,7 @@ import {
 } from '@utils/node-graphs/utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 
-import { findInMap, createVersionedMap, mergeMaps, collectionToResourceMap } from '@utils/collections/util';
+import { findInMap, createVersionedMap, mergeMaps, collectionToResourceMap, isCurrentVersion } from '@utils/collections/util';
 import { MarkerType } from '@xyflow/react';
 import { getMessages, isCollectionAMessage } from '@utils/collections/messages';
 import { getProducersOfMessage } from '@utils/collections/services';
@@ -97,10 +97,17 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
 
     // If collection is a message we render the producers of the message
     if (isCollectionAMessage(inputResource?.collection)) {
-      const producersOfMessage = getProducersOfMessage(
-        services as CollectionEntry<'services'>[],
-        inputResource as CollectionEntry<CollectionMessageTypes>
-      ) as CollectionEntry<'services'>[];
+      // Services and containers (e.g. change data capture) that send the message
+      const producersOfMessage = [
+        ...getProducersOfMessage(
+          services as CollectionEntry<'services'>[],
+          inputResource as CollectionEntry<CollectionMessageTypes>
+        ),
+        ...getProducersOfMessage(
+          (containers as CollectionEntry<'containers'>[]).filter(isCurrentVersion),
+          inputResource as CollectionEntry<CollectionMessageTypes>
+        ),
+      ];
       for (const producer of producersOfMessage) {
         const { nodes: producerNodes, edges: producerEdges } = getNodesAndEdgesForProducedMessage({
           message: inputResource as CollectionEntry<CollectionMessageTypes>,

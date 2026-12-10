@@ -194,6 +194,7 @@ import {
   addFileToDataStore,
   writeDataStoreToService,
   writeDataStoreToSystem,
+  addMessageToDataStore,
 } from './data-stores';
 
 import {
@@ -1560,6 +1561,38 @@ export default (path: string) => {
      * @returns
      */
     writeDataStoreToSystem: writeDataStoreToSystem(join(path)),
+
+    /**
+     * Adds an event to a data store: one it sends or receives itself, with no service doing it (e.g. a database's
+     * change data capture stream, or a warehouse a sink connector loads)
+     * @param id - The id of the data store
+     * @param direction - `sends` or `receives`
+     * @param event - The event's id and version (and optionally `fields`, `edge`, and for receives `triggers`)
+     * @param version - Optional version of the data store
+     * @example
+     * ```ts
+     * await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+     * ```
+     */
+    addEventToDataStore: addMessageToDataStore(join(path)),
+
+    /**
+     * Adds a command to a data store: one it sends or receives itself, with no service doing it
+     * @param id - The id of the data store
+     * @param direction - `sends` or `receives`
+     * @param command - The command's id and version
+     * @param version - Optional version of the data store
+     */
+    addCommandToDataStore: addMessageToDataStore(join(path)),
+
+    /**
+     * Adds a query to a data store: one it sends or receives itself, with no service doing it
+     * @param id - The id of the data store
+     * @param direction - `sends` or `receives`
+     * @param query - The query's id and version
+     * @param version - Optional version of the data store
+     */
+    addQueryToDataStore: addMessageToDataStore(join(path)),
 
     /**
      * ================================

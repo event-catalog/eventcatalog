@@ -3,6 +3,32 @@ import { expect, describe, it, vi } from 'vitest';
 import { mockCommands, mockEvents, mockQueries, mockServices, mockChannels, mockDataProducts } from './mocks';
 import { getMessages, hydrateProducersAndConsumers } from '@utils/collections/messages';
 
+// Containers that send and receive messages themselves (change data capture, a sink connector)
+const mockContainers = [
+  {
+    id: 'payments-table',
+    collection: 'containers',
+    data: {
+      id: 'payments-table',
+      name: 'Payments table',
+      version: '1.0.0',
+      container_type: 'database',
+      sends: [{ id: 'PaymentProcessed', version: '0.0.1' }],
+    },
+  },
+  {
+    id: 'analytics-warehouse',
+    collection: 'containers',
+    data: {
+      id: 'analytics-warehouse',
+      name: 'Analytics warehouse',
+      version: '1.0.0',
+      container_type: 'database',
+      receives: [{ id: 'PaymentProcessed', version: '0.0.1' }],
+    },
+  },
+];
+
 vi.mock('astro:content', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('astro:content')>()),
@@ -18,6 +44,8 @@ vi.mock('astro:content', async (importOriginal) => {
           return mockChannels.filter(filterFn as any);
         case 'queries':
           return mockQueries.filter(filterFn);
+        case 'containers':
+          return mockContainers.filter(filterFn as any);
       }
     },
   };
@@ -144,7 +172,47 @@ describe('getMessages', () => {
   });
 });
 
+describe('getMessages with containers', () => {
+  it('a container that sends a message is one of its producers, and a container that receives it is one of its consumers', async () => {
+    const { events } = await getMessages({ getAllVersions: true });
+    const event = events.find((e) => e.data.id === 'PaymentProcessed' && e.data.version === '0.0.1');
+
+    expect(event?.data.producers?.map((p: any) => `${p.collection}/${p.data.id}`)).toContain('containers/payments-table');
+    expect(event?.data.consumers?.map((c: any) => `${c.collection}/${c.data.id}`)).toContain('containers/analytics-warehouse');
+  });
+});
+
 describe('hydrateProducersAndConsumers', () => {
+  describe('container producers and consumers', () => {
+    it('a container that sends a message is a producer, and one that receives it is a consumer', () => {
+      const message = { data: { id: 'PaymentProcessed', version: '0.0.1', latestVersion: '0.1.0' } };
+
+      const { producers, consumers } = hydrateProducersAndConsumers({
+        message,
+        services: [],
+        dataProducts: [],
+        containers: mockContainers as any,
+      });
+
+      expect(producers.map((p: any) => p.data.id)).toEqual(['payments-table']);
+      expect(consumers.map((c: any) => c.data.id)).toEqual(['analytics-warehouse']);
+    });
+
+    it('a container is not a producer or consumer of a version of the message it does not point at', () => {
+      const message = { data: { id: 'PaymentProcessed', version: '0.1.0', latestVersion: '0.1.0' } };
+
+      const { producers, consumers } = hydrateProducersAndConsumers({
+        message,
+        services: [],
+        dataProducts: [],
+        containers: mockContainers as any,
+      });
+
+      expect(producers).toEqual([]);
+      expect(consumers).toEqual([]);
+    });
+  });
+
   describe('service producers', () => {
     it('should find services that send a message', () => {
       const message = { data: { id: 'PaymentProcessed', version: '0.0.1', latestVersion: '0.1.0' } };

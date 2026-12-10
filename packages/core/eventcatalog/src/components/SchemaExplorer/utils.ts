@@ -121,7 +121,10 @@ export function getSchemaRelationshipReference(reference: {
   data?: { id: string; version: string; name?: string; summary?: string };
 }) {
   const collection = (
-    reference.collection === 'agents' || reference.collection === 'data-products' || reference.collection === 'flows'
+    reference.collection === 'agents' ||
+    reference.collection === 'data-products' ||
+    reference.collection === 'flows' ||
+    reference.collection === 'containers'
       ? reference.collection
       : 'services'
   ) as SchemaRelationshipCollection;
@@ -139,6 +142,7 @@ export const SCHEMA_RELATIONSHIP_LABELS: Record<SchemaRelationshipCollection, st
   agents: 'Agent',
   'data-products': 'Data Product',
   flows: 'Flow',
+  containers: 'Container',
 };
 
 export const getSchemaRelationshipHref = (reference: {

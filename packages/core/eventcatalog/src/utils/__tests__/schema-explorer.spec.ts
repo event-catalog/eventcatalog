@@ -31,6 +31,7 @@ vi.mock('@utils/collections/domains', () => ({
 }));
 vi.mock('@utils/collections/data-products', () => ({ getDataProducts: vi.fn(async () => fixtures.products) }));
 vi.mock('@utils/collections/agents', () => ({ getAgents: vi.fn(async () => fixtures.agents) }));
+vi.mock('@utils/collections/containers', () => ({ getContainers: vi.fn(async () => []) }));
 vi.mock('@utils/collections/owners', () => ({ getOwner: vi.fn() }));
 vi.mock('@utils/resource-files', () => ({
   resourceFileExists: vi.fn(() => true),

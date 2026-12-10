@@ -12,6 +12,13 @@ interface Props {
   hydrateServices?: boolean;
 }
 
+/** What can produce or consume a message */
+type MessageParticipant =
+  | CollectionEntry<'agents'>
+  | CollectionEntry<'services'>
+  | CollectionEntry<'data-products'>
+  | CollectionEntry<'containers'>;
+
 interface HydrateProducersAndConsumersProps {
   message: {
     data: {
@@ -23,18 +30,20 @@ interface HydrateProducersAndConsumersProps {
   agents?: CollectionEntry<'agents'>[];
   services: CollectionEntry<'services'>[];
   dataProducts: CollectionEntry<'data-products'>[];
+  containers?: CollectionEntry<'containers'>[];
   hydrate?: boolean;
 }
 
 /**
  * Hydrates producers and consumers for a message (event, command, or query).
- * Finds services and data products that produce or consume the given message.
+ * Finds agents, services, data products and containers that produce or consume the given message.
  */
 export const hydrateProducersAndConsumers = ({
   message,
   agents = [],
   services = [],
   dataProducts = [],
+  containers = [],
   hydrate = true,
 }: HydrateProducersAndConsumersProps) => {
   const { id: messageId, version: messageVersion, latestVersion = messageVersion } = message.data;
@@ -46,9 +55,7 @@ export const hydrateProducersAndConsumers = ({
     return satisfies(messageVersion, pointerVersion);
   };
 
-  const toResult = <T extends CollectionEntry<'agents'> | CollectionEntry<'services'> | CollectionEntry<'data-products'>>(
-    resource: T
-  ) => {
+  const toResult = <T extends MessageParticipant>(resource: T) => {
     if (!hydrate) return { id: resource.data.id, version: resource.data.version, collection: resource.collection };
     return resource;
   };
@@ -83,16 +90,26 @@ export const hydrateProducersAndConsumers = ({
     .filter((dp) => dp.data.inputs?.some((p) => p.id === messageId && matchesVersion(p.version)))
     .map(toResult);
 
+  // Containers that send this message themselves, e.g. change data capture (producers)
+  const containerProducers = containers
+    .filter((c) => c.data.sends?.some((p) => p.id === messageId && matchesVersion(p.version)))
+    .map(toResult);
+
+  // Containers that receive this message themselves, e.g. a sink connector (consumers)
+  const containerConsumers = containers
+    .filter((c) => c.data.receives?.some((p) => p.id === messageId && matchesVersion(p.version)))
+    .map(toResult);
+
   return {
-    producers: [...agentProducers, ...serviceProducers, ...dataProductProducers],
-    consumers: [...agentConsumers, ...serviceConsumers, ...dataProductConsumers],
+    producers: [...agentProducers, ...serviceProducers, ...dataProductProducers, ...containerProducers],
+    consumers: [...agentConsumers, ...serviceConsumers, ...dataProductConsumers, ...containerConsumers],
   };
 };
 
 // --- Reverse Index for O(1) producer/consumer lookups ---
 
 interface IndexEntry {
-  resource: CollectionEntry<'agents'> | CollectionEntry<'services'> | CollectionEntry<'data-products'>;
+  resource: MessageParticipant;
   pointerVersion?: string;
 }
 
@@ -102,13 +119,14 @@ export interface ProducerConsumerIndex {
 }
 
 /**
- * Builds a reverse index from message ID → services/data-products that send/receive it.
+ * Builds a reverse index from message ID → agents/services/data-products/containers that send/receive it.
  * Call once before the enrichment loop, then use lookupProducersAndConsumers per message.
  */
 export const buildProducerConsumerIndex = (
   agents: CollectionEntry<'agents'>[],
   services: CollectionEntry<'services'>[],
-  dataProducts: CollectionEntry<'data-products'>[]
+  dataProducts: CollectionEntry<'data-products'>[],
+  containers: CollectionEntry<'containers'>[] = []
 ): ProducerConsumerIndex => {
   const producers = new Map<string, IndexEntry[]>();
   const consumers = new Map<string, IndexEntry[]>();
@@ -135,15 +153,15 @@ export const buildProducerConsumerIndex = (
     }
   }
 
-  for (const service of services || []) {
-    if (service.data.sends) {
-      for (const p of service.data.sends) {
-        addEntry(producers, p.id, { resource: service, pointerVersion: p.version });
+  for (const resource of [...(services || []), ...(containers || [])]) {
+    if (resource.data.sends) {
+      for (const p of resource.data.sends) {
+        addEntry(producers, p.id, { resource, pointerVersion: p.version });
       }
     }
-    if (service.data.receives) {
-      for (const p of service.data.receives) {
-        addEntry(consumers, p.id, { resource: service, pointerVersion: p.version });
+    if (resource.data.receives) {
+      for (const p of resource.data.receives) {
+        addEntry(consumers, p.id, { resource, pointerVersion: p.version });
       }
     }
   }
@@ -190,9 +208,7 @@ export const lookupProducersAndConsumers = ({ message, index, hydrate = true }: 
     return satisfies(messageVersion, pointerVersion);
   };
 
-  const toResult = <T extends CollectionEntry<'agents'> | CollectionEntry<'services'> | CollectionEntry<'data-products'>>(
-    resource: T
-  ) => {
+  const toResult = <T extends MessageParticipant>(resource: T) => {
     if (!hydrate) return { id: resource.data.id, version: resource.data.version, collection: resource.collection };
     return resource;
   };

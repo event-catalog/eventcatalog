@@ -9,6 +9,11 @@ owners:
 receives:
   - id: order-confirmed
     version: 1.0.0
+  - id: cart-row-changed
+    version: 1.0.0
+    from:
+      - id: shopping.cart-database-cdc
+        delivery_mode: pull
 sends:
   - id: calculate-discount
     version: 1.0.0
