@@ -1,5 +1,11 @@
 # @eventcatalog/sdk
 
+## 2.35.0
+
+### Minor Changes
+
+- 438a904: feat(core,sdk): containers (data stores) can send and receive messages themselves, for change data capture, storage notifications and sink connectors. Add `sends` and `receives` to a container, with optional channels, `delivery_mode` and `edge` labels, as for services. EventCatalog shows them on its diagrams, sidebars and Resources pages, and in the MCP and AI tools (linter, CLI DSL and Studio on the web support follows). In the SDK, use `addEventToDataStore`, `addCommandToDataStore` or `addQueryToDataStore`. Federation indexes, resolves and hydrates them, and now accepts `delivery_mode` on `sends[].to` and `receives[].from` channels.
+
 ## 2.34.0
 
 ### Minor Changes
@@ -303,6 +309,7 @@
 - 8f724a7: feat: add `externalSystem` flag to services for modelling third-party integrations
 
   Services can now set `externalSystem: true` in their frontmatter to be rendered as external systems. This changes their presentation without changing their capabilities — they still send and receive messages, have owners, and support specifications like any other service.
+
   - Visualiser: external services render purple with a Globe icon and an "External System" badge
   - Sidebar (root): a dedicated "External Systems" section lists externals; the regular "Services" section excludes them
   - Sidebar (domain): externals appear under a new "External Integrations" group, separate from "Services In Domain"
