@@ -17,6 +17,8 @@ const {
   dataStoreHasVersion,
   addFileToDataStore,
   writeDataStoreToService,
+  addEventToDataStore,
+  addCommandToDataStore,
 } = utils(CATALOG_PATH);
 
 // clean the catalog before each test
@@ -528,6 +530,99 @@ describe('Data Store SDK', () => {
       const event = await getDataStore('orders-db', '0.0.1');
 
       expect(event.markdown).toBe('Overridden content');
+    });
+  });
+
+  describe('addEventToDataStore', () => {
+    const ordersDb = {
+      id: 'orders-db',
+      name: 'Orders Database',
+      version: '1.0.0',
+      markdown: '# Orders',
+      container_type: 'database' as const,
+    };
+
+    it('adds an event the data store sends itself (e.g. change data capture)', async () => {
+      await writeDataStore(ordersDb);
+
+      await addEventToDataStore('orders-db', 'sends', {
+        id: 'OrderRowChanged',
+        version: '1.0.0',
+        edge: { label: 'streams row changes', description: 'Debezium reads the write-ahead log' },
+      });
+
+      expect(await getDataStore('orders-db')).toEqual({
+        ...ordersDb,
+        sends: [
+          {
+            id: 'OrderRowChanged',
+            version: '1.0.0',
+            edge: { label: 'streams row changes', description: 'Debezium reads the write-ahead log' },
+          },
+        ],
+      });
+    });
+
+    it('adds a message the data store receives itself (e.g. a sink connector), with its triggers', async () => {
+      await writeDataStore(ordersDb);
+
+      await addCommandToDataStore('orders-db', 'receives', {
+        id: 'ArchiveOrders',
+        version: '2.0.0',
+        triggers: [{ id: 'OrdersArchived', version: '1.0.0' }],
+      });
+
+      expect((await getDataStore('orders-db')).receives).toEqual([
+        { id: 'ArchiveOrders', version: '2.0.0', triggers: [{ id: 'OrdersArchived', version: '1.0.0' }] },
+      ]);
+    });
+
+    it('does not add the same message twice', async () => {
+      await writeDataStore(ordersDb);
+
+      await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+      await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+
+      expect((await getDataStore('orders-db')).sends).toEqual([{ id: 'OrderRowChanged', version: '1.0.0' }]);
+    });
+
+    it('keeps the data store where it is, with its files, when it lives in a service', async () => {
+      await writeService({ id: 'OrderService', name: 'Order Service', version: '1.0.0', markdown: '' });
+      await writeDataStoreToService(ordersDb, { id: 'OrderService' });
+      await addFileToDataStore('orders-db', { content: 'CREATE TABLE orders ();', fileName: 'schema.sql' });
+
+      await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+
+      const folder = path.join(CATALOG_PATH, 'services/OrderService/containers/orders-db');
+      expect(fs.existsSync(path.join(folder, 'index.mdx'))).toBe(true);
+      expect(fs.readFileSync(path.join(folder, 'schema.sql'), 'utf-8')).toBe('CREATE TABLE orders ();');
+      expect((await getDataStore('orders-db')).sends).toEqual([{ id: 'OrderRowChanged', version: '1.0.0' }]);
+    });
+
+    it('adds the message to an older version of the data store, leaving the latest version unchanged', async () => {
+      await writeDataStore({ ...ordersDb, version: '0.0.1' });
+      await versionDataStore('orders-db');
+      await writeDataStore(ordersDb);
+
+      await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' }, '0.0.1');
+
+      expect(fs.existsSync(path.join(CATALOG_PATH, 'containers/orders-db/versioned/0.0.1', 'index.mdx'))).toBe(true);
+      expect((await getDataStore('orders-db', '0.0.1')).sends).toEqual([{ id: 'OrderRowChanged', version: '1.0.0' }]);
+      expect((await getDataStore('orders-db')).sends).toBeUndefined();
+    });
+
+    it('throws for a direction other than sends or receives', async () => {
+      await writeDataStore(ordersDb);
+
+      await expect(addEventToDataStore('orders-db', 'consumes', { id: 'OrderRowChanged', version: '1.0.0' })).rejects.toThrow(
+        "Direction consumes is invalid, only 'receives' and 'sends' are supported"
+      );
+    });
+
+    it('throws when the data store is not in the catalog', async () => {
+      await expect(addEventToDataStore('missing-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' })).rejects.toThrow(
+        'Cannot find container missing-db in the catalog'
+      );
     });
   });
 });

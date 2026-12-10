@@ -2,6 +2,8 @@ import type { Edge, Node } from '@xyflow/react';
 import type { CatalogRelation, CatalogResource } from './catalog-resources';
 import { buildNode, createEdge, layoutGraph, withGroupSizes, GROUP_TYPES, isGroupType } from '@eventcatalog/visualiser/studio';
 
+export const MESSAGE_COLLECTIONS = new Set(['events', 'commands', 'queries']);
+
 /**
  * Catalog resources on a canvas: the node for a resource, its connections to related resources already there,
  * and domains and systems as containers with what they hold in the catalog.
@@ -83,7 +85,7 @@ export const catalogGroupData = (resource: CatalogResource) => {
   };
 };
 
-/** What a domain or system contains in the catalog: a domain's systems and services, a system's services */
+/** What a domain or system contains in the catalog: a domain's systems and services, a system's services and data stores */
 export const getContents = (
   resource: CatalogResource,
   catalog: { resourcesByKey: Map<string, CatalogResource>; relationsByKey: Map<string, CatalogRelation[]> }
@@ -116,6 +118,8 @@ export const buildContainerWithContents = async (
   const nodes: Node[] = [root];
   const added = (key: string) => onCanvas.has(key) || nodes.some((node) => getCatalogLink(node)?.key === key);
   const services: { resource: CatalogResource; parentId: string }[] = [];
+  // Data stores added, for the messages they send and receive themselves
+  const dataStores: CatalogResource[] = [];
 
   // Its systems (as containers, with their services) and services
   const fill = (parent: CatalogResource, parentId: string) => {
@@ -128,6 +132,7 @@ export const buildContainerWithContents = async (
       } else {
         nodes.push({ ...buildNode(child.node.type, catalogNodeData(child), { x: 0, y: 0 }), parentId });
         if (child.collection === 'services') services.push({ resource: child, parentId });
+        if (child.collection === 'containers') dataStores.push(child);
       }
     }
   };
@@ -141,6 +146,16 @@ export const buildContainerWithContents = async (
       if (!other || added(other.key) || canBeContainer(other) || other.collection === 'services') continue;
       const parentId = other.collection === 'containers' ? service.parentId : root.id;
       nodes.push({ ...buildNode(other.node.type, catalogNodeData(other), { x: 0, y: 0 }), parentId });
+      if (other.collection === 'containers') dataStores.push(other);
+    }
+  }
+
+  // The messages those data stores send and receive themselves (e.g. change data capture), in the domain or system too
+  for (const dataStore of dataStores) {
+    for (const relation of catalog.relationsByKey.get(dataStore.key) ?? []) {
+      const other = catalog.resourcesByKey.get(relation.source === dataStore.key ? relation.target : relation.source);
+      if (!other || added(other.key) || !MESSAGE_COLLECTIONS.has(other.collection)) continue;
+      nodes.push({ ...buildNode(other.node.type, catalogNodeData(other), { x: 0, y: 0 }), parentId: root.id });
     }
   }
 

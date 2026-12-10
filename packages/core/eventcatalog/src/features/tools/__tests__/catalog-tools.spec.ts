@@ -2003,3 +2003,58 @@ describe('getCustomDoc', () => {
     expect('error' in result).toBe(true);
   });
 });
+
+// Containers send and receive messages themselves too: a database's change data capture, a sink connector loading a
+// topic into a warehouse
+describe('containers that send and receive messages', () => {
+  const ordersDatabase = {
+    id: 'orders-db-1.0.0',
+    collection: 'containers',
+    data: { id: 'orders-db', name: 'Orders DB', version: '1.0.0', sends: [{ id: 'OrderCreated', version: '1.0.0' }] },
+  };
+  const warehouse = {
+    id: 'warehouse-1.0.0',
+    collection: 'containers',
+    data: { id: 'warehouse', name: 'Warehouse', version: '1.0.0', receives: [{ id: 'OrderCreated', version: '1.0.0' }] },
+  };
+
+  it('a container that sends a message is one of its producers, and one that receives it one of its consumers', async () => {
+    await withFixtures('containers', [ordersDatabase, warehouse], async () => {
+      const producers = await getProducersOfMessage({
+        messageId: 'OrderCreated',
+        messageVersion: '1.0.0',
+        messageCollection: 'events',
+      });
+      const consumers = await getConsumersOfMessage({
+        messageId: 'OrderCreated',
+        messageVersion: '1.0.0',
+        messageCollection: 'events',
+      });
+
+      expect((producers as { producers: ProducerConsumer[] }).producers).toContainEqual({
+        id: 'orders-db',
+        version: '1.0.0',
+        name: 'Orders DB',
+        collection: 'containers',
+      });
+      expect((consumers as { consumers: ProducerConsumer[] }).consumers).toContainEqual({
+        id: 'warehouse',
+        version: '1.0.0',
+        name: 'Warehouse',
+        collection: 'containers',
+      });
+    });
+  });
+
+  it('the messages a container sends and receives can be looked up, as a service’s are', async () => {
+    await withFixtures('containers', [ordersDatabase], async () => {
+      const result = await getMessagesProducedOrConsumedByResource({ resourceId: 'orders-db', resourceCollection: 'containers' });
+
+      expect(result).toMatchObject({
+        resource: { id: 'orders-db', collection: 'containers' },
+        sends: [{ id: 'OrderCreated', version: '1.0.0', collection: 'events' }],
+        receives: [],
+      });
+    });
+  });
+});

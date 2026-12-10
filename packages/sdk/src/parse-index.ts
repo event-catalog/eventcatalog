@@ -38,6 +38,11 @@ const ChannelPointerSchema = ResourcePointerSchema.extend({
   parameters: z.record(z.string(), z.string()).optional(),
 });
 
+// A channel a message is sent to (`sends[].to`) or received from (`receives[].from`), and how it's delivered
+const MessageChannelPointerSchema = ChannelPointerSchema.extend({
+  delivery_mode: z.enum(['push', 'pull', 'push-pull']).optional(),
+});
+
 const ChannelParametersSchema = z.record(
   z.string(),
   z
@@ -70,7 +75,7 @@ const SendsPointerSchema = z
     id: nonEmptyString,
     version: nonEmptyString.optional(),
     fields: z.array(z.string()).optional(),
-    to: z.array(ChannelPointerSchema).optional(),
+    to: z.array(MessageChannelPointerSchema).optional(),
     group: z.string().optional(),
     edge: EdgeTextSchema.optional(),
   })
@@ -81,7 +86,7 @@ const ReceivesPointerSchema = z
     id: nonEmptyString,
     version: nonEmptyString.optional(),
     fields: z.array(z.string()).optional(),
-    from: z.array(ChannelPointerSchema).optional(),
+    from: z.array(MessageChannelPointerSchema).optional(),
     group: z.string().optional(),
     triggers: z.array(TriggerPointerSchema).optional(),
     edge: EdgeTextSchema.optional(),

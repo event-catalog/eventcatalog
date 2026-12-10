@@ -1,0 +1,21 @@
+---
+id: cart-row-changed
+name: Cart Row Changed
+version: 1.0.0
+summary: |
+  Change data capture event for a row in the Cart Database's `cart_items` table, with the row before and after the change.
+owners:
+  - shopping-platform
+badges:
+  - content: CDC
+    backgroundColor: yellow
+    textColor: yellow
+---
+
+## Overview
+
+Debezium publishes this event for every insert, update and delete in the [[container|cart-database]]'s `cart_items` table. It's shaped by the table, not by the Shopping domain's language, so it changes whenever the table does.
+
+The [[service|offer-service]] in the Marketing domain consumes it to spot abandoned carts.
+
+<NodeGraph />

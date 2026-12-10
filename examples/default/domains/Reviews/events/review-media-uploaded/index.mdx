@@ -1,0 +1,15 @@
+---
+id: review-media-uploaded
+name: Review Media Uploaded
+version: 1.0.0
+summary: |
+  S3 event notification sent by the Review Media Bucket when a new photo or video is uploaded.
+owners:
+  - reviews-platform
+---
+
+## Overview
+
+Amazon S3 sends this notification (`s3:ObjectCreated:*`) when a new object lands in the [[container|review-media-bucket]]. The [[service|review-moderation-worker]] receives it and screens the media before the review is published.
+
+<NodeGraph />

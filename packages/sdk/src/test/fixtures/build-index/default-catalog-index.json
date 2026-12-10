@@ -199,6 +199,18 @@
     },
     {
       "type": "channel",
+      "id": "ordering.order-database-cdc",
+      "version": "1.0.0",
+      "name": "Order Database CDC",
+      "contentPath": "channels/ordering.order-database-cdc/index.mdx",
+      "contentHash": "sha256:020610d328f8410ecad6923e8ac8f820c28177abd0217e950ad2c0283509bc6e",
+      "owners": ["ordering-platform"],
+      "address": "ordering.public.orders",
+      "protocols": ["kafka"],
+      "deliveryGuarantee": "at-least-once"
+    },
+    {
+      "type": "channel",
       "id": "ordering.order-events",
       "version": "1.0.0",
       "name": "Order Events",
@@ -219,6 +231,18 @@
       "owners": ["payments-platform"],
       "address": "/webhooks/stripe",
       "protocols": ["http"],
+      "deliveryGuarantee": "at-least-once"
+    },
+    {
+      "type": "channel",
+      "id": "shopping.cart-database-cdc",
+      "version": "1.0.0",
+      "name": "Cart Database CDC",
+      "contentPath": "channels/shopping.cart-database-cdc/index.mdx",
+      "contentHash": "sha256:33c2be92714aeef819310b234e5ad68468d959fb701397dbc1d7651b0c29e648",
+      "owners": ["shopping-platform"],
+      "address": "shopping.public.cart_items",
+      "protocols": ["kafka"],
       "deliveryGuarantee": "at-least-once"
     },
     {
@@ -669,11 +693,47 @@
     },
     {
       "type": "container",
+      "id": "analytics-warehouse",
+      "version": "1.0.0",
+      "name": "Analytics Warehouse",
+      "contentPath": "domains/Marketing/containers/analytics-warehouse/index.mdx",
+      "contentHash": "sha256:d68e10989fda1e7023264f46535c179dfe953e83e0f644a54e6fbf7e39a44dc1",
+      "owners": ["shopping-platform"],
+      "container_type": "dataWarehouse",
+      "receives": [
+        {
+          "id": "order-row-changed",
+          "version": "1.0.0",
+          "edge": {
+            "label": "loads via Snowpipe",
+            "description": "A Snowflake sink connector loads each change into the orders table every minute."
+          },
+          "from": [
+            {
+              "id": "ordering.order-database-cdc",
+              "delivery_mode": "pull"
+            }
+          ]
+        },
+        {
+          "id": "order-completed",
+          "version": "1.0.0",
+          "from": [
+            {
+              "id": "ordering.order-events",
+              "delivery_mode": "pull"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "container",
       "id": "cart-database",
       "version": "1.0.0",
       "name": "Cart Database",
       "contentPath": "domains/Shopping/systems/cart-system/containers/cart-database/index.mdx",
-      "contentHash": "sha256:cd71688985bff8be305f937e58a891d06b072762fafa6d2ddf8a54add379f5b1",
+      "contentHash": "sha256:af8c921ad5d62cdfc524820da59980f8993b247b5baabfe47e1e0bf8367a6590",
       "owners": ["shopping-platform"],
       "sidecars": [
         {
@@ -681,7 +741,23 @@
           "hash": "sha256:f3c14b093ae38083e88153b91e7a7efbb13750a9ba963045cb579602313001c0"
         }
       ],
-      "container_type": "database"
+      "container_type": "database",
+      "sends": [
+        {
+          "id": "cart-row-changed",
+          "version": "1.0.0",
+          "edge": {
+            "label": "streams cart changes",
+            "description": "Debezium reads the cart_items table's write-ahead log and publishes every insert, update and delete."
+          },
+          "to": [
+            {
+              "id": "shopping.cart-database-cdc",
+              "delivery_mode": "pull"
+            }
+          ]
+        }
+      ]
     },
     {
       "type": "container",
@@ -741,7 +817,7 @@
       "version": "1.0.0",
       "name": "Order Database",
       "contentPath": "domains/Ordering/systems/order-management-system/containers/order-database/index.mdx",
-      "contentHash": "sha256:feacdc64ff9e17de5ae71d658950893b104bfa751f502404499d4e36e61f7c9f",
+      "contentHash": "sha256:64bfacd56ebc4217c1d2fd732f5ab392d14be15d110fd2deab1dc3ad4352e80b",
       "owners": ["ordering-platform"],
       "sidecars": [
         {
@@ -749,7 +825,19 @@
           "hash": "sha256:e41d0357c3db061ad8ca33a312324b824c8ca1267a7082681f956f2938faa352"
         }
       ],
-      "container_type": "database"
+      "container_type": "database",
+      "sends": [
+        {
+          "id": "order-row-changed",
+          "version": "1.0.0",
+          "to": [
+            {
+              "id": "ordering.order-database-cdc",
+              "delivery_mode": "pull"
+            }
+          ]
+        }
+      ]
     },
     {
       "type": "container",
@@ -828,6 +916,22 @@
       "contentHash": "sha256:1d21389e38bd3684a351a3501e84d3e33aa3b06e4245a26f98d99a3dab314a9d",
       "owners": ["reviews-platform"],
       "container_type": "database"
+    },
+    {
+      "type": "container",
+      "id": "review-media-bucket",
+      "version": "1.0.0",
+      "name": "Review Media Bucket",
+      "contentPath": "domains/Reviews/containers/review-media-bucket/index.mdx",
+      "contentHash": "sha256:420f1fec61542c18872361e49924b717159d9d308719a8cab8845c45e5efb8b5",
+      "owners": ["reviews-platform"],
+      "container_type": "objectStore",
+      "sends": [
+        {
+          "id": "review-media-uploaded",
+          "version": "1.0.0"
+        }
+      ]
     },
     {
       "type": "container",
@@ -2024,6 +2128,15 @@
     },
     {
       "type": "event",
+      "id": "cart-row-changed",
+      "version": "1.0.0",
+      "name": "Cart Row Changed",
+      "contentPath": "domains/Shopping/systems/cart-system/events/cart-row-changed/index.mdx",
+      "contentHash": "sha256:c887353c09c13ce2c61a8913360c49525228c3ec40ea69c682658ab7ac9f3702",
+      "owners": ["shopping-platform"]
+    },
+    {
+      "type": "event",
       "id": "customer-authenticated",
       "version": "1.0.0",
       "name": "Customer Authenticated",
@@ -2544,6 +2657,15 @@
     },
     {
       "type": "event",
+      "id": "order-row-changed",
+      "version": "1.0.0",
+      "name": "Order Row Changed",
+      "contentPath": "domains/Ordering/systems/order-management-system/events/order-row-changed/index.mdx",
+      "contentHash": "sha256:d5c8e66da456e520fc4dc85354042a80af99fa3404b7fc6036b0fc1d673b67cd",
+      "owners": ["ordering-platform"]
+    },
+    {
+      "type": "event",
       "id": "order-status-changed",
       "version": "1.0.0",
       "name": "Order Status Changed",
@@ -2857,6 +2979,15 @@
           "hash": "sha256:3ef65b6c0be5c468bc175d1d5c7dac7a849230f44f94532df7025affb534e5c0"
         }
       ]
+    },
+    {
+      "type": "event",
+      "id": "review-media-uploaded",
+      "version": "1.0.0",
+      "name": "Review Media Uploaded",
+      "contentPath": "domains/Reviews/events/review-media-uploaded/index.mdx",
+      "contentHash": "sha256:aaa31d14f7db0b7901227007822f9dcefc9c6dbbe147ad75bdc030a169e51100",
+      "owners": ["reviews-platform"]
     },
     {
       "type": "event",
@@ -4456,7 +4587,7 @@
       "version": "1.0.0",
       "name": "Offer Service",
       "contentPath": "domains/Marketing/systems/campaign-system/services/OfferService/index.mdx",
-      "contentHash": "sha256:41dd4045bf3ec2dc890b785e4cfff6c3f97f03e56f4da527a93725ba91ee2ea7",
+      "contentHash": "sha256:01af968c081508757e5b37a51db0d24ebc81a793bef06f6173d51b87c6daf65f",
       "owners": ["shopping-platform"],
       "sends": [
         {
@@ -4468,6 +4599,16 @@
         {
           "id": "order-confirmed",
           "version": "1.0.0"
+        },
+        {
+          "id": "cart-row-changed",
+          "version": "1.0.0",
+          "from": [
+            {
+              "id": "shopping.cart-database-cdc",
+              "delivery_mode": "pull"
+            }
+          ]
         }
       ],
       "entities": [
@@ -5036,7 +5177,7 @@
       "version": "1.0.0",
       "name": "Review API",
       "contentPath": "domains/Reviews/services/ReviewAPI/index.mdx",
-      "contentHash": "sha256:5d7b5f84390a52fd40a731ac0af63112d7dea86f44550b9153906aeef8b54e1e",
+      "contentHash": "sha256:21e10c8c2b0fa11548b0afe4833c0c0642940835d27e4e46ef7ceb62d469e36d",
       "owners": ["reviews-platform"],
       "sends": [
         {
@@ -5094,6 +5235,9 @@
       "writesTo": [
         {
           "id": "review-database"
+        },
+        {
+          "id": "review-media-bucket"
         }
       ],
       "readsFrom": [
@@ -5111,7 +5255,7 @@
       "version": "1.0.0",
       "name": "Review Moderation Worker",
       "contentPath": "domains/Reviews/services/ReviewModerationWorker/index.mdx",
-      "contentHash": "sha256:54d1742d35470b36e3eebc9b9b580cbe51772453c3e6e7ad5882e1aa8ece05f1",
+      "contentHash": "sha256:ae62fc0619a303f5082246c531f417d131ddac092744ceef317a7b57c3dd4eae",
       "owners": ["reviews-platform"],
       "sends": [
         {
@@ -5124,6 +5268,10 @@
         }
       ],
       "receives": [
+        {
+          "id": "review-media-uploaded",
+          "version": "1.0.0"
+        },
         {
           "id": "review-submitted",
           "version": "1.0.0",

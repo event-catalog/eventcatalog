@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
-import { join } from 'node:path';
-import { findFileById, syncFileCachePath } from './internal/utils';
-import type { Container } from './types';
+import { extname, join } from 'node:path';
+import { buildMessagePointer, findFileById, syncFileCachePath } from './internal/utils';
+import type { Container, MessagePointerInput } from './types';
 import {
   addFileToResource,
   getResource,
@@ -240,4 +240,53 @@ export const writeContainerToSystem =
 
     const pathForContainer = join(resourcePath.directory, 'containers', container.id);
     await writeResource(directory, { ...container }, { ...options, path: pathForContainer, type: 'container' });
+  };
+
+/**
+ * Add an event, command or query to a container (e.g. data store) by its id: a message it sends or receives itself,
+ * with no service doing it. For example a database's change data capture stream (it sends the change events), or a
+ * warehouse a sink connector loads from a topic (it receives them).
+ *
+ * Optionally specify a version to add the message to a specific version of the container.
+ *
+ * @example
+ * ```ts
+ * import utils from '@eventcatalog/utils';
+ *
+ * const { addEventToDataStore } = utils('/path/to/eventcatalog');
+ *
+ * // The orders database sends a change event for every row that changes
+ * await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+ *
+ * // The warehouse receives OrderPlaced, loaded by a sink connector
+ * await addEventToDataStore('analytics-warehouse', 'receives', { id: 'OrderPlaced', version: '1.0.0' });
+ * ```
+ */
+export const addMessageToContainer =
+  (directory: string) => async (id: string, direction: string, message: MessagePointerInput, version?: string) => {
+    const container: Container = await getContainer(directory)(id, version);
+    if (!container) {
+      throw new Error(`Cannot find container ${id} in the catalog`);
+    }
+
+    if (direction === 'sends') {
+      container.sends = container.sends ?? [];
+      if (container.sends.some((pointer) => pointer.id === message.id && pointer.version === message.version)) return;
+      container.sends.push(buildMessagePointer(message));
+    } else if (direction === 'receives') {
+      container.receives = container.receives ?? [];
+      if (container.receives.some((pointer) => pointer.id === message.id && pointer.version === message.version)) return;
+      container.receives.push(buildMessagePointer(message, { includeTriggers: true }));
+    } else {
+      throw new Error(`Direction ${direction} is invalid, only 'receives' and 'sends' are supported`);
+    }
+
+    // Written back where it was (e.g. in a system or service), keeping its other files
+    const containerPath = await getResourcePath(directory, id, version);
+    if (!containerPath) {
+      throw new Error(`Cannot find container ${id} in the catalog`);
+    }
+    const extension = extname(containerPath.fullPath);
+    await rmContainerById(directory)(id, version, true);
+    await writeContainer(directory)(container, { path: containerPath.directory, format: extension === '.md' ? 'md' : 'mdx' });
   };

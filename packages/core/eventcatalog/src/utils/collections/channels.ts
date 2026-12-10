@@ -252,8 +252,10 @@ export const getChannelChain = (
   return [];
 };
 
+type ChannelEndpoint = CollectionEntry<'services'> | CollectionEntry<'agents'> | CollectionEntry<'containers'>;
+
 /**
- * What a channel connects: the services and agents that send to it (`sends[].to`) or receive
+ * What a channel connects: the services, agents and containers that send to it (`sends[].to`) or receive
  * from it (`receives[].from`), and the messages that travel through it, from those pointers or
  * from messages that list the channel (`data.messages` from getChannels). Pass raw entries:
  * hydration resolves sends/receives to messages and drops the channel pointers. Pointers
@@ -262,7 +264,7 @@ export const getChannelChain = (
 export const getChannelConnections = (
   channel: Channel,
   catalog: {
-    endpoints: Array<CollectionEntry<'services'> | CollectionEntry<'agents'>>;
+    endpoints: ChannelEndpoint[];
     channels: Channel[];
     messages: CollectionEntry<CollectionMessageTypes>[];
   }
@@ -274,8 +276,8 @@ export const getChannelConnections = (
     return match?.data.id === channel.data.id && match?.data.version === channel.data.version;
   };
 
-  const producers: Array<CollectionEntry<'services'> | CollectionEntry<'agents'>> = [];
-  const consumers: Array<CollectionEntry<'services'> | CollectionEntry<'agents'>> = [];
+  const producers: ChannelEndpoint[] = [];
+  const consumers: ChannelEndpoint[] = [];
   const messages: CollectionEntry<CollectionMessageTypes>[] = [];
   const addMessage = (pointer: { id: string; version?: string }) => {
     const message = findInMap(messageMap, pointer.id, pointer.version);

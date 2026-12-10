@@ -4,7 +4,7 @@ import type { MessageUsageGraph } from '@utils/schema-usage-graph';
 export type { MessageExample };
 
 /** A resource related to a message: something that produces or consumes it, or a flow that includes it. */
-export type SchemaRelationshipCollection = 'services' | 'agents' | 'data-products' | 'flows';
+export type SchemaRelationshipCollection = 'services' | 'agents' | 'data-products' | 'flows' | 'containers';
 
 export interface SchemaRelationship {
   id: string;

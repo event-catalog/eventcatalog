@@ -4,7 +4,8 @@ import { getNodesAndEdges as getServiceNodesAndEdges } from './services-node-gra
 import { getNodesAndEdgesForDomainSystems as getDomainContextNodesAndEdges } from './system-context-node-graph';
 import { getServices } from '@utils/collections/services';
 import { getAgents } from '@utils/collections/agents';
-import { versionMatches } from '@utils/collections/util';
+import { versionMatches, createVersionedMap, findInMap } from '@utils/collections/util';
+import { getCollection } from 'astro:content';
 import { createTriggerMessageNode } from './message-node-graph';
 import {
   createEdge,
@@ -31,7 +32,12 @@ type Owners = Map<string, { domain: any; system?: any }>;
 const MESSAGE_TYPES = new Set(['events', 'commands', 'queries']);
 // Commands and queries belong to what receives them (it handles them), as events do to what sends them
 const RECEIVER_OWNED_TYPES = new Set(['commands', 'queries']);
-const SERVICE_TYPES = new Set(['services', 'agents']);
+// What does work, so is owned by a domain (and system): services, agents and containers (data stores, drawn as `data`),
+// which can send and receive messages themselves too
+const SERVICE_TYPES = new Set(['services', 'agents', 'data']);
+
+/** A resource's own data on its node: a service's, an agent's or a container's */
+const resourceOf = (node: any) => node?.data?.service ?? node?.data?.agent ?? node?.data?.data;
 
 const systemGroupId = (system: any) => `system-group-${system.data.id}-${system.data.version}`;
 const CONTEXT_EDGE_PREFIX = 'context-';
@@ -52,7 +58,7 @@ const isInside = (nodes: Map<string, any>, nodeId: string, groupId: string) => {
  * when it doesn't say what it receives
  */
 const saysItReceives = (node: any, message: any, receivedBy?: any[]): boolean | undefined => {
-  const receives = (node?.data?.service ?? node?.data?.agent)?.receives ?? receivedBy;
+  const receives = resourceOf(node)?.receives ?? receivedBy;
   if (!receives) return undefined;
   const { id, version } = message?.data?.message ?? {};
   return receives.some((pointer: any) => {
@@ -312,14 +318,23 @@ export const buildDomainTree = (domain: any, findDomain: (id: string, version?: 
   return tree;
 };
 
-/** Which domain (and system) each service or agent belongs to, and the domain each subdomain is in */
-export const collectOwners = (domains: any[]) => {
+/**
+ * Which domain (and system) each service, agent and container belongs to, and the domain each subdomain is in.
+ * A container belongs to the system that lists it, otherwise to where the services that write to it are (or, when
+ * nothing writes to it, the services that read from it), when they're all in one place. A container none of those
+ * place belongs to no domain, and is drawn outside every box, as a service in no domain is (e.g. a warehouse a sink
+ * connector loads, which no service reads or writes). `containers` resolves services' writesTo and readsFrom pointers.
+ */
+export const collectOwners = (domains: any[], containers: any[] = []) => {
   const owners: Owners = new Map();
   const parentDomainOf = new Map<string, any>();
   domains.forEach((d: any) => {
-    (d.data.systems || []).forEach((system: any) =>
-      (system.data.services || []).forEach((service: any) => owners.set(generateIdForNode(service), { domain: d, system }))
-    );
+    (d.data.systems || []).forEach((system: any) => {
+      (system.data.services || []).forEach((service: any) => owners.set(generateIdForNode(service), { domain: d, system }));
+      (system.data.containers || [])
+        .filter((container: any) => container?.data)
+        .forEach((container: any) => owners.set(generateIdForNode(container), { domain: d, system }));
+    });
     (d.data.domains || []).forEach((subdomain: any) => {
       if (!parentDomainOf.has(subdomain.data.id)) parentDomainOf.set(subdomain.data.id, d);
     });
@@ -331,7 +346,47 @@ export const collectOwners = (domains: any[]) => {
       if (!owners.has(serviceId)) owners.set(serviceId, { domain: d });
     })
   );
+  addContainerOwnersFromServices(domains, owners, containers);
   return { owners, parentDomainOf };
+};
+
+/**
+ * Containers no system lists, owned where the services that write to them are (or read from them, when nothing
+ * writes to them): their system when they're all in one, else their domain when they're all in one (e.g. a database
+ * two of a domain's systems share). Messages a container sends or receives don't place it.
+ */
+const addContainerOwnersFromServices = (domains: any[], owners: Owners, containers: any[]) => {
+  // A service's writesTo and readsFrom are pointers, unless it was hydrated with the containers they point at
+  const containerMap = createVersionedMap(containers);
+  const resolve = (pointer: any) => (pointer?.data ? pointer : findInMap(containerMap, pointer?.id, pointer?.version));
+  const services = new Map<string, any>();
+  domains.forEach((d: any) =>
+    [...(d.data.systems || []).flatMap((system: any) => system.data.services || []), ...(d.data.services || [])].forEach(
+      (service: any) => services.set(generateIdForNode(service), service)
+    )
+  );
+  const ownerKey = (owner: { domain: any; system?: any }) => `${owner.domain.data.id}/${owner.system?.data.id ?? ''}`;
+  (['writesTo', 'readsFrom'] as const).forEach((key) => {
+    const placedBy = new Map<string, Map<string, { domain: any; system?: any }>>();
+    services.forEach((service, serviceId) => {
+      const owner = owners.get(serviceId);
+      if (!owner) return;
+      ((service.data[key] || []) as any[])
+        .map(resolve)
+        .filter((container) => container?.data)
+        .forEach((container) => {
+          const containerId = generateIdForNode(container);
+          if (owners.has(containerId)) return;
+          placedBy.set(containerId, (placedBy.get(containerId) ?? new Map()).set(ownerKey(owner), owner));
+        });
+    });
+    placedBy.forEach((ownersOfContainer, containerId) => {
+      const placed = [...ownersOfContainer.values()];
+      if (placed.length === 1) return owners.set(containerId, placed[0]);
+      const domainIds = new Set(placed.map((owner) => owner.domain.data.id));
+      if (domainIds.size === 1) owners.set(containerId, { domain: placed[0].domain });
+    });
+  });
 };
 
 /**
@@ -456,7 +511,7 @@ export const buildDomainGraph = ({
       const owner = SERVICE_TYPES.has(node.type) ? owners.get(node.id) : undefined;
       if (owner && !groupOfDomain.has(owner.domain.data.id)) {
         replacedBy.set(node.id, addOtherDomain(owner.domain));
-        replacedReceives.set(node.id, (node.data?.service ?? node.data?.agent)?.receives ?? []);
+        replacedReceives.set(node.id, resourceOf(node)?.receives ?? []);
         return;
       }
       if (owner && owner.system) {
@@ -970,11 +1025,12 @@ const buildLevels = async ({ id, version, mode = 'full', channelRenderMode }: No
   // Each domain with only its own services (not its subdomains'): the version
   // shown (which may be an older one), and the latest of every domain for its
   // subdomains and the other domains around it
-  const [allVersions, domains, services, agents] = await Promise.all([
+  const [allVersions, domains, services, agents, containers] = await Promise.all([
     getDomains({ getAllVersions: true, includeServicesInSubdomains: false }),
     getDomains({ getAllVersions: false, includeServicesInSubdomains: false }),
     getServices({ getAllVersions: true }),
     getAgents({ getAllVersions: true }),
+    getCollection('containers'),
   ]);
   const domain = allVersions.find((d) => d.data.id === id && d.data.version === version);
   if (!domain) return { nodes: [], edges: [], hiddenMessages: { nodes: [], edges: [] } };
@@ -985,7 +1041,7 @@ const buildLevels = async ({ id, version, mode = 'full', channelRenderMode }: No
 
   const tree = buildDomainTree(domain, findDomain);
   // The tree's domains last, so the versions shown own their services
-  const { owners, parentDomainOf } = collectOwners([...domains, ...tree.map((entry) => entry.domain)]);
+  const { owners, parentDomainOf } = collectOwners([...domains, ...tree.map((entry) => entry.domain)], containers);
   // A service (or agent) the domain or a subdomain lists itself is shown as its
   // own, even when a system in another domain has it too
   const treeDomainIds = new Set(tree.map((entry) => entry.domain.data.id));

@@ -171,3 +171,18 @@ export const writeDataStoreToService = Containers.writeContainerToService;
  * Write a data store (e.g. database, cache, etc.) to a system in EventCatalog.
  */
 export const writeDataStoreToSystem = Containers.writeContainerToSystem;
+
+/**
+ * Add an event, command or query to a data store by its id: a message it sends or receives itself, with no service
+ * doing it (e.g. a database's change data capture, or a sink connector loading a topic into a warehouse).
+ *
+ * @example
+ * ```ts
+ * import utils from '@eventcatalog/utils';
+ *
+ * const { addEventToDataStore } = utils('/path/to/eventcatalog');
+ *
+ * await addEventToDataStore('orders-db', 'sends', { id: 'OrderRowChanged', version: '1.0.0' });
+ * ```
+ */
+export const addMessageToDataStore = Containers.addMessageToContainer;

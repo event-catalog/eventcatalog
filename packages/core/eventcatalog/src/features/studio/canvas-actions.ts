@@ -42,6 +42,7 @@ import {
   getCatalogLink,
   getRelatedEdges,
   indexRelations,
+  MESSAGE_COLLECTIONS,
 } from './catalog';
 
 /**
@@ -110,7 +111,7 @@ export const nodeSpecsSchema = z
         .array(z.enum(CONNECTION_GROUP_IDS))
         .optional()
         .describe(
-          'For a service or message from the catalog: bring what it connects to in the catalog too, placed around it and connected. For a service: receives (messages it receives), sends (messages it sends), dataStores. For a message: senders, receivers (the services that send and receive it)'
+          'For a service, data store or message from the catalog: bring what it connects to in the catalog too, placed around it and connected. For a service: receives (messages it receives), sends (messages it sends), dataStores. For a data store: receives and sends (messages it sends or receives itself, e.g. change data capture). For a message: senders, receivers (the services and data stores that send and receive it)'
         ),
       inside: z
         .string()
@@ -802,8 +803,6 @@ export const updateCanvasNode = (doc: Y.Doc, { nodeId, name, summary, version, f
 
 // ---- A catalog resource with its connections ----
 
-const MESSAGE_COLLECTIONS = new Set(['events', 'commands', 'queries']);
-
 /** What a group of connections is: what a service sends, receives and stores, or which services send or receive a message */
 export type ConnectionGroupId = (typeof CONNECTION_GROUP_IDS)[number];
 export type ConnectionGroup = { id: ConnectionGroupId; label: string; resources: CatalogResource[] };
@@ -812,17 +811,20 @@ const GROUP_LABELS: Record<ConnectionGroupId, string> = {
   receives: 'Messages it receives',
   sends: 'Messages it sends',
   dataStores: 'Data stores it reads or writes',
-  senders: 'Services that send it',
-  receivers: 'Services that receive it',
+  senders: 'What sends it',
+  receivers: 'What receives it',
 };
 
-/** Which group a related resource is in, for a service or a message (or none: not brought with it) */
+// What sends and receives messages itself: services, and containers (e.g. change data capture, a sink connector)
+const MESSAGE_PARTICIPANTS = new Set(['services', 'containers']);
+
+/** Which group a related resource is in, for a service, container or message (or none: not brought with it) */
 const groupOf = (resource: CatalogResource, other: CatalogResource, outgoing: boolean): ConnectionGroupId | undefined => {
-  if (resource.collection === 'services') {
-    if (other.collection === 'containers') return 'dataStores';
-    if (MESSAGE_COLLECTIONS.has(other.collection)) return outgoing ? 'sends' : 'receives';
-  }
-  if (MESSAGE_COLLECTIONS.has(resource.collection) && other.collection === 'services') return outgoing ? 'receivers' : 'senders';
+  if (MESSAGE_PARTICIPANTS.has(resource.collection) && MESSAGE_COLLECTIONS.has(other.collection))
+    return outgoing ? 'sends' : 'receives';
+  if (resource.collection === 'services' && other.collection === 'containers') return 'dataStores';
+  if (MESSAGE_COLLECTIONS.has(resource.collection) && MESSAGE_PARTICIPANTS.has(other.collection))
+    return outgoing ? 'receivers' : 'senders';
   return undefined;
 };
 

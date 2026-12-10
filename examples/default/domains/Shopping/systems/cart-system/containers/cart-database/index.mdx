@@ -13,6 +13,15 @@ purpose: System of record for shopping carts
 classification: internal
 retention: 90d
 residency: eu-west-1
+sends:
+  - id: cart-row-changed
+    version: 1.0.0
+    edge:
+      label: streams cart changes
+      description: Debezium reads the cart_items table's write-ahead log and publishes every insert, update and delete.
+    to:
+      - id: shopping.cart-database-cdc
+        delivery_mode: pull
 styles:
   icon: /icons/database/postgresql.svg
 ---

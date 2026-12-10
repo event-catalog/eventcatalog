@@ -1,0 +1,24 @@
+---
+id: review-media-bucket
+name: Review Media Bucket
+version: 1.0.0
+summary: S3 bucket that holds the photos and videos customers attach to their reviews.
+owners:
+  - reviews-platform
+container_type: objectStore
+technology: s3
+access_mode: readWrite
+purpose: Stores media attached to reviews
+classification: internal
+retention: indefinite
+residency: eu-west-1
+sends:
+  - id: review-media-uploaded
+    version: 1.0.0
+---
+
+<NodeGraph />
+
+### What is this?
+
+The **Review Media Bucket** stores the photos and videos customers attach to reviews. The [[service|review-api]] uploads them, and the bucket sends an S3 event notification ([[event|review-media-uploaded]]) for each new object, which the [[service|review-moderation-worker]] uses to screen the media.

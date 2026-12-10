@@ -26,17 +26,18 @@ export const getCommands = async ({ getAllVersions = true, hydrateServices = tru
   }
 
   // 1. Fetch collections in parallel
-  const [allCommands, allAgents, allServices, allChannels, allDataProducts] = await Promise.all([
+  const [allCommands, allAgents, allServices, allChannels, allDataProducts, allContainers] = await Promise.all([
     getCollection('commands'),
     getCollection('agents'),
     getCollection('services'),
     getCollection('channels'),
     getCollection('data-products'),
+    getCollection('containers'),
   ]);
 
   // 2. Build optimized maps
   const commandMap = createVersionedMap(allCommands);
-  const pcIndex = buildProducerConsumerIndex(allAgents, allServices, allDataProducts);
+  const pcIndex = buildProducerConsumerIndex(allAgents, allServices, allDataProducts, allContainers);
 
   // Build channel lookup map: channelId → channel entries
   const channelById = new Map<string, typeof allChannels>();

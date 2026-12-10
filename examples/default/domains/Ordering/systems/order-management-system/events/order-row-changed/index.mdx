@@ -1,0 +1,19 @@
+---
+id: order-row-changed
+name: Order Row Changed
+version: 1.0.0
+summary: |
+  Change data capture event for a row in the Order Database's `orders` table, with the row before and after the change.
+owners:
+  - ordering-platform
+badges:
+  - content: CDC
+    backgroundColor: yellow
+    textColor: yellow
+---
+
+## Overview
+
+Debezium publishes this event for every insert, update and delete in the [[container|order-database]]'s `orders` table. A Snowflake sink connector loads it straight into the [[container|analytics-warehouse]], with no service in between.
+
+<NodeGraph />
