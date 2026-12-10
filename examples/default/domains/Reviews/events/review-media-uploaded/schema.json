@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ReviewMediaUploaded",
+  "description": "Amazon S3 event notification (s3:ObjectCreated:*) for a photo or video uploaded to the review media bucket",
+  "type": "object",
+  "properties": {
+    "Records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "eventName": { "type": "string", "pattern": "^ObjectCreated:" },
+          "eventTime": { "type": "string", "format": "date-time" },
+          "s3": {
+            "type": "object",
+            "properties": {
+              "bucket": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } },
+                "required": ["name"]
+              },
+              "object": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Object key, e.g. reviews/<reviewId>/<fileName>"
+                  },
+                  "size": { "type": "integer", "minimum": 0 },
+                  "eTag": { "type": "string" }
+                },
+                "required": ["key", "size"]
+              }
+            },
+            "required": ["bucket", "object"]
+          }
+        },
+        "required": ["eventName", "eventTime", "s3"]
+      }
+    }
+  },
+  "required": ["Records"]
+}

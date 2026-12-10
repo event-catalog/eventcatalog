@@ -2132,8 +2132,15 @@
       "version": "1.0.0",
       "name": "Cart Row Changed",
       "contentPath": "domains/Shopping/systems/cart-system/events/cart-row-changed/index.mdx",
-      "contentHash": "sha256:c887353c09c13ce2c61a8913360c49525228c3ec40ea69c682658ab7ac9f3702",
-      "owners": ["shopping-platform"]
+      "contentHash": "sha256:04a10f687fed0679083ff1ffefe78614863871d968dbd89febde52f416592852",
+      "owners": ["shopping-platform"],
+      "schemas": [
+        {
+          "path": "schema.json",
+          "default": true,
+          "hash": "sha256:5e78666f4bec12e9af8204eafbad020e5030b95f36c7b05d110d3119cb5d2f84"
+        }
+      ]
     },
     {
       "type": "event",
@@ -2661,8 +2668,15 @@
       "version": "1.0.0",
       "name": "Order Row Changed",
       "contentPath": "domains/Ordering/systems/order-management-system/events/order-row-changed/index.mdx",
-      "contentHash": "sha256:d5c8e66da456e520fc4dc85354042a80af99fa3404b7fc6036b0fc1d673b67cd",
-      "owners": ["ordering-platform"]
+      "contentHash": "sha256:2b0483b78922b1b8a39198b26453a117044fda3adea6b6f2bee342900eccb4cd",
+      "owners": ["ordering-platform"],
+      "schemas": [
+        {
+          "path": "schema.json",
+          "default": true,
+          "hash": "sha256:d02294a4ab1a3889c7e5bfa3080a856ce85ce576c9aea81bb3ab8d163d974753"
+        }
+      ]
     },
     {
       "type": "event",
@@ -2986,8 +3000,15 @@
       "version": "1.0.0",
       "name": "Review Media Uploaded",
       "contentPath": "domains/Reviews/events/review-media-uploaded/index.mdx",
-      "contentHash": "sha256:aaa31d14f7db0b7901227007822f9dcefc9c6dbbe147ad75bdc030a169e51100",
-      "owners": ["reviews-platform"]
+      "contentHash": "sha256:805c7bce695140c8f599beb9a1ce22922c2b06c3484a88bdc9af51f88066924c",
+      "owners": ["reviews-platform"],
+      "schemas": [
+        {
+          "path": "schema.json",
+          "default": true,
+          "hash": "sha256:676d044e761248b706efb68026203bf82a11022e974bbe5bbb546a1889e75aee"
+        }
+      ]
     },
     {
       "type": "event",
