@@ -80,6 +80,24 @@ describe('message lineage graphs', () => {
     expect(graph.nodes[1].type).toBe('domains');
   });
 
+  it('draws a data store in a trigger path as a data store node, with its details', () => {
+    const command = createMessage('commands', 'ArchiveOrders');
+    const event = createMessage('events', 'OrdersArchived');
+    const dataStore = {
+      collection: 'containers',
+      data: { id: 'orders-db', name: 'Orders DB', version: '1.0.0', container_type: 'database' },
+    } as unknown as CollectionEntry<'containers'>;
+
+    const graph = buildMessageLineageGraph({
+      currentMessage: command,
+      direction: 'triggers',
+      relation: { receiver: dataStore, message: event },
+    });
+
+    expect(graph.nodes[1].type).toBe('data');
+    expect(graph.nodes[1].data.data).toMatchObject({ id: 'orders-db', container_type: 'database' });
+  });
+
   it('groups conditions that share the same source, receiver, and target path into scenarios', () => {
     const source = createMessage('events', 'ReviewSubmitted');
     const target = createMessage('events', 'ReviewPublished');

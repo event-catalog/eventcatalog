@@ -74,7 +74,7 @@ const isRoutable = (resource: ProducerConsumerResource): resource is RoutableRes
   resource.collection === 'services' || resource.collection === 'agents' || resource.collection === 'containers';
 
 /** The node type a resource is drawn with: containers are drawn as data stores */
-const getNodeType = (resource: ProducerConsumerResource | MessageReceiver) =>
+export const getNodeType = (resource: ProducerConsumerResource | MessageReceiver) =>
   isContainer(resource) ? CONTAINER_NODE_TYPE : resource.collection;
 
 const getRoutableContextMenu = (resource: CollectionEntry<'agents'> | CollectionEntry<'services'>) => {
