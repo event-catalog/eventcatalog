@@ -456,6 +456,39 @@ describe('validateSchema', () => {
       expect(errors).toHaveLength(0);
     });
 
+    it('should pass with messages the data store sends and receives itself, and a messages details panel toggle', () => {
+      const parsedFile = createParsedFile('dataStore', {
+        id: 'orders-db',
+        name: 'Orders DB',
+        version: '1.0.0',
+        container_type: 'database',
+        sends: [
+          {
+            id: 'order-row-changed',
+            version: '1.0.0',
+            to: [{ id: 'orders-db-cdc', delivery_mode: 'pull' }],
+            edge: { label: 'streams changes', description: 'Every row change' },
+          },
+        ],
+        receives: [{ id: 'order-placed', from: [{ id: 'orders' }], triggers: [{ id: 'order-row-changed' }] }],
+        detailsPanel: { messages: { visible: false } },
+      });
+      const errors = validateSchema(parsedFile);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should fail with an invalid delivery mode on a channel the data store sends to', () => {
+      const parsedFile = createParsedFile('dataStore', {
+        id: 'orders-db',
+        name: 'Orders DB',
+        version: '1.0.0',
+        container_type: 'database',
+        sends: [{ id: 'order-row-changed', to: [{ id: 'orders-db-cdc', delivery_mode: 'stream' }] }],
+      });
+      const errors = validateSchema(parsedFile);
+      expect(errors.map((error) => error.field)).toEqual(['sends.0.to.0.delivery_mode']);
+    });
+
     it('should fail with invalid container type', () => {
       const parsedFile = createParsedFile('dataStore', {
         id: 'user-data-store',
