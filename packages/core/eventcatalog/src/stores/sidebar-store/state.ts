@@ -38,7 +38,7 @@ import config from '@config';
 import { getDesigns } from '@utils/collections/designs';
 import { getChannelConnections, getChannels } from '@utils/collections/channels';
 import { getChannelIcon } from '@eventcatalog/visualiser/layout';
-import { createVersionedMap, findInMap } from '@utils/collections/util';
+import { createVersionedMap, findInMap, isCurrentVersion } from '@utils/collections/util';
 import { iconFieldsForResource } from '@utils/icon';
 import {
   buildQuickReferenceSection,
@@ -306,7 +306,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     domains,
     systems,
     agents,
-    services,
+    allServices,
     { events: allEvents, commands: allCommands, queries: allQueries },
     containers,
     flows,
@@ -328,7 +328,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     getDomains({ getAllVersions: false, includeServicesInSubdomains: false }),
     getSystems({ getAllVersions: false }),
     getAgents({ getAllVersions: false }),
-    getServices({ getAllVersions: false }),
+    getServices({ getAllVersions: true }),
     getMessages({ getAllVersions: true }),
     getContainers({ getAllVersions: false }),
     getFlows({ getAllVersions: false }),
@@ -355,6 +355,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
   const allSubDomainIds = new Set(domains.flatMap((d) => (d.data.domains || []).map((sd: any) => sd.data.id)));
   const rootDomains = domains.filter((d) => !allSubDomainIds.has(d.data.id));
 
+  const services = allServices.filter(isCurrentVersion);
   const events = allEvents.filter((event) => event.data.version === event.data.latestVersion);
   const commands = allCommands.filter((command) => command.data.version === command.data.latestVersion);
   const queries = allQueries.filter((query) => query.data.version === query.data.latestVersion);
@@ -411,7 +412,7 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
 
   // Services with owners
   const servicesWithOwners = await Promise.all(
-    services.map(async (service) => {
+    allServices.map(async (service) => {
       const ownersInService = service.data.owners || [];
       const owners = await Promise.all(ownersInService.map((owner) => getOwner(owner)));
       const filteredOwners = owners.filter((o) => o !== undefined) as Array<NonNullable<(typeof owners)[0]>>;
@@ -556,12 +557,12 @@ export const getNestedSideBarData = async (): Promise<NavigationData> => {
     }
     return channelsByResource;
   };
-  const serviceChannelsMap = getChannelsByResource(services, rawServices);
+  const serviceChannelsMap = getChannelsByResource(allServices, rawServices);
   const agentChannelsMap = getChannelsByResource(agents, rawAgents);
   const containerChannelsMap = getChannelsByResource(containers, rawContainers);
 
   const flowRefsByAgent = buildFlowReferencesByAgent({ flows, agents });
-  const flowRefsByService = buildFlowReferencesByService({ flows, services });
+  const flowRefsByService = buildFlowReferencesByService({ flows, services: allServices });
 
   const agentNodes = agentsWithOwners.reduce(
     (acc, { agent, owners }) => {
