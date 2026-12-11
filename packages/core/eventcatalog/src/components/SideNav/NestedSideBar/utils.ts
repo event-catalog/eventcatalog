@@ -265,7 +265,11 @@ export const findNodeKeyByUrl = (
 
       if (nodes[keyWithVersion]) return keyWithVersion;
 
-      const foundNodeKey = nodeLookup.get(`${type}:${id}`);
+      const unversionedKey = `${type}:${id}`;
+      const alias = nodes[unversionedKey];
+      if (typeof alias === 'string') return alias;
+
+      const foundNodeKey = nodeLookup.get(unversionedKey);
       if (foundNodeKey) return foundNodeKey;
     }
   }
