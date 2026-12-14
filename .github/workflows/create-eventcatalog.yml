@@ -20,6 +20,10 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/create-eventcatalog.yml"
 
+# Checkout and cache only. The job does not push or write GitHub data.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
