@@ -44,7 +44,7 @@ declare module 'vitest' {
   }
 }
 
-const toAstroCollection = (item: any, collection: string) => {
+const toAstroCollection = <T extends CollectionKey>(item: any, collection: T) => {
   return {
     id: item.id,
     collection: collection,
