@@ -662,8 +662,8 @@ importers:
         specifier: ^11.0.0
         version: 11.1.0
       cross-spawn:
-        specifier: 6.0.8
-        version: 6.0.8
+        specifier: 6.0.10
+        version: 6.0.10
       fast-glob:
         specifier: ^3.3.2
         version: 3.3.3
@@ -5237,8 +5237,8 @@ packages:
     engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
     hasBin: true
 
-  cross-spawn@6.0.8:
-    resolution: {integrity: sha512-sdcutoKnrvPhoH0aJCndN6IMD4B5qIF98Oueylu1MhkXQ5GSnXfBLI7CvIVn4xVR/hCJ/ZYKYWaa2dDHZtuw+g==}
+  cross-spawn@6.0.10:
+    resolution: {integrity: sha512-mnRI2snHxN8nPvnqtsrVOngbIkcUnyary9aVcA7+tlvMDPRMo0Uo5zqrQl6AvuIdzlbiXGyOTvQ+meGTYaTi4A==}
     engines: {node: '>=4.8'}
 
   cross-spawn@7.1.2:
@@ -13943,7 +13943,7 @@ snapshots:
     dependencies:
       cross-spawn: 7.1.2
 
-  cross-spawn@6.0.8:
+  cross-spawn@6.0.10:
     dependencies:
       nice-try: 1.0.5
       path-key: 2.0.1
