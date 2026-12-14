@@ -7,6 +7,7 @@ import prompts from 'prompts';
 import checkForUpdate from 'update-check';
 import { createApp, DownloadError } from './create-app';
 import { getPkgManager } from './helpers/get-pkg-manager';
+import { decideInstallSkills, isCreateInteractive } from './helpers/skills-choice';
 import { validateNpmName } from './helpers/validate-pkg';
 import packageJson from './package.json';
 
@@ -111,12 +112,21 @@ const program = new Commander.Command(packageJson.name)
   Don't add a GitHub Actions workflow to the project.
 `
   )
+  .option(
+    '--skills',
+    `
+
+  Install EventCatalog skills without prompting. Pass --no-skills to skip them without prompting.
+`
+  )
   .allowUnknownOption()
   .parse(process.argv);
 
 const packageManager = !!program.useNpm ? 'npm' : !!program.usePnpm ? 'pnpm' : getPkgManager();
 
 async function run(): Promise<void> {
+  const isInteractive = isCreateInteractive(process.env, process.stdin.isTTY, process.stdout.isTTY);
+
   console.log();
   console.log(`  ${chalk.bgCyan.black.bold(' EventCatalog ')}  ${chalk.bold('Setup wizard')}`);
   console.log();
@@ -125,7 +135,7 @@ async function run(): Promise<void> {
     projectPath = projectPath.trim();
   }
 
-  if (!projectPath) {
+  if (!projectPath && isInteractive) {
     const res = await prompts({
       type: 'text',
       name: 'path',
@@ -157,26 +167,40 @@ async function run(): Promise<void> {
   }
 
   if (!organizationName) {
-    const res = await prompts({
-      type: 'text',
-      name: 'organizationName',
-      message: 'What is your organization name?',
-      initial: 'Acme Inc',
-    });
+    if (isInteractive) {
+      const res = await prompts({
+        type: 'text',
+        name: 'organizationName',
+        message: 'What is your organization name?',
+        initial: 'Acme Inc',
+      });
 
-    if (typeof res.organizationName === 'string') {
-      organizationName = res.organizationName.trim();
+      if (typeof res.organizationName === 'string') {
+        organizationName = res.organizationName.trim();
+      }
+    } else {
+      organizationName = 'EventCatalog';
     }
   }
 
-  const installSkillsResponse = await prompts({
-    type: 'confirm',
-    name: 'installSkills',
-    message: 'Would you like to install EventCatalog Skills?',
-    initial: true,
-  });
+  const skillsDecision = decideInstallSkills({ argv: process.argv, isInteractive });
+  if (!skillsDecision.ok) {
+    console.error(skillsDecision.message);
+    process.exit(1);
+  }
 
-  installSkills = installSkillsResponse.installSkills ?? false;
+  if (skillsDecision.install === 'prompt') {
+    const installSkillsResponse = await prompts({
+      type: 'confirm',
+      name: 'installSkills',
+      message: 'Would you like to install EventCatalog Skills?',
+      initial: true,
+    });
+
+    installSkills = installSkillsResponse.installSkills ?? false;
+  } else {
+    installSkills = skillsDecision.install;
+  }
 
   console.log();
 
