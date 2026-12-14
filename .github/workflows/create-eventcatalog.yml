@@ -1,0 +1,73 @@
+# Runs the published entrypoint of @eventcatalog/create-eventcatalog the way
+# `npx @eventcatalog/create-eventcatalog my-catalog --use-npm` does.
+#
+# The wizard chdirs into the new catalog and then uses cross-spawn to run `npm`. On
+# Windows, cross-spawn 6.0.8 runs npm.cmd by a quoted bare name, so %~dp0 is
+# the catalog and npm cannot find npm-cli.js. This job fails on that step.
+#
+# It runs when the installer, the lockfile (the bundled cross-spawn comes from
+# it), or this workflow changes. A full npm install of @eventcatalog/core on
+# three runners is too slow to repeat on every pull request.
+name: Create EventCatalog
+
+on:
+  pull_request:
+    branches:
+      - master
+      - main
+    paths:
+      - "packages/create-eventcatalog/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/create-eventcatalog.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+      - name: Setup NodeJS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: "pnpm"
+      - name: Locate npm cache
+        id: npm-cache
+        shell: bash
+        run: echo "directory=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.npm-cache.outputs.directory }}
+          key: create-eventcatalog-npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'packages/create-eventcatalog/package.json') }}
+          restore-keys: create-eventcatalog-npm-${{ runner.os }}-${{ runner.arch }}-
+      - name: Install and build the wizard
+        run: |
+          pnpm install --frozen-lockfile --filter "@eventcatalog/create-eventcatalog..."
+          pnpm --filter @eventcatalog/create-eventcatalog run build
+      - name: Create a catalog with npm
+        shell: bash
+        env:
+          EVENTCATALOG_TELEMETRY_DISABLED: "true"
+          # Inherited by the spawned npm. The command is still `npm install`.
+          npm_config_audit: "false"
+          npm_config_fund: "false"
+          npm_config_update_notifier: "false"
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/ci-catalog"
+          rm -rf "$dest"
+          node "$GITHUB_WORKSPACE/packages/create-eventcatalog/dist/index.js" "$dest" --use-npm --organization-name CI --no-skills
+          node "$GITHUB_WORKSPACE/packages/create-eventcatalog/scripts/assert-created-catalog.mjs" "$dest" CI
+          node "$dest/node_modules/@eventcatalog/core/bin/eventcatalog.js" --help
