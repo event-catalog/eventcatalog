@@ -132,11 +132,12 @@ export const buildSidebarSnapshot = (data: NavigationData, url: string): Sidebar
 };
 
 /**
- * The full navigation data with the page's own entries added. The shared data leaves out previous versions of
- * resources (see getClientNavigationData), so on an old version's page its entry only comes in the page's snapshot.
+ * The full navigation data with the entries of the pages visited added. The shared data leaves out previous versions
+ * of resources (see getClientNavigationData), so an old version's entry only comes in its page's snapshot, and a
+ * drill-down through several old versions needs the snapshots of the pages it went through.
  */
-export const withSnapshotNodes = (data: NavigationData, snapshot?: SidebarSnapshot): NavigationData => {
-  const missing = Object.entries(snapshot?.data.nodes ?? {}).filter(([key]) => !(key in data.nodes));
+export const withSnapshotNodes = (data: NavigationData, visitedNodes: NavigationData['nodes']): NavigationData => {
+  const missing = Object.entries(visitedNodes).filter(([key]) => !(key in data.nodes));
   if (missing.length === 0) return data;
   return { ...data, nodes: { ...data.nodes, ...Object.fromEntries(missing) } };
 };

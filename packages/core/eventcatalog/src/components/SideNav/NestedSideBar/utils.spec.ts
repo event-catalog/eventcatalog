@@ -316,7 +316,7 @@ describe('previous versions of a resource', () => {
 
   it('on an old version’s page, the sidebar shows that version once the shared data has loaded', () => {
     const snapshot = buildSidebarSnapshot(allVersions, '/docs/services/shipping/1.0.0');
-    const data = withSnapshotNodes(shared, snapshot);
+    const data = withSnapshotNodes(shared, snapshot.data.nodes);
 
     expect(shared.nodes['service:shipping:1.0.0']).toBeUndefined();
     expect(getStackForUrl('/docs/services/shipping/1.0.0', data).at(-1)?.key).toBe('service:shipping:1.0.0');
@@ -326,8 +326,17 @@ describe('previous versions of a resource', () => {
   it('on the current version’s page, the shared data is used as it is', () => {
     const snapshot = buildSidebarSnapshot(allVersions, '/docs/services/shipping/latest');
 
-    expect(withSnapshotNodes(shared, snapshot)).toBe(shared);
+    expect(withSnapshotNodes(shared, snapshot.data.nodes)).toBe(shared);
     expect(getStackForUrl('/docs/services/shipping/latest', shared).at(-1)?.key).toBe('service:shipping:2.0.0');
+  });
+
+  it('after going through several old versions, the entries of every page visited are kept', () => {
+    const fromServicePage = buildSidebarSnapshot(allVersions, '/docs/services/shipping/1.0.0').data.nodes;
+    const fromOtherPage = { 'event:order-placed:0.9.0': { type: 'item' as const, title: 'Order Placed (legacy)' } };
+    const data = withSnapshotNodes(shared, { ...fromServicePage, ...fromOtherPage });
+
+    expect(data.nodes['service:shipping:1.0.0']).toBeDefined();
+    expect(data.nodes['event:order-placed:0.9.0']).toBeDefined();
   });
 });
 
