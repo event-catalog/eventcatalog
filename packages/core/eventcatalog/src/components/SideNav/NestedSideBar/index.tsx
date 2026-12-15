@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { ChevronRight, ChevronLeft, ChevronDown, Home, Star } from 'lucide-react';
-import type { NavNode, ChildRef } from '@stores/sidebar-store/state';
+import type { NavNode, ChildRef, NavigationData } from '@stores/sidebar-store/state';
 import {
   saveState,
   loadState,
@@ -24,8 +24,10 @@ import {
   buildNodeLookup,
   canCollapseGroup,
   findNodeKeyByUrl,
+  withSnapshotNodes,
   getBadgeClasses,
   isResourceRef,
+  getFavoriteHref,
   getResourcePageHref,
   getDefaultCollapsedState,
   isGroupCollapsed,
@@ -84,13 +86,20 @@ type NestedSideBarProps = {
   snapshot?: SidebarSnapshot;
 };
 
+// The entries of every page's snapshot seen since the page loaded. The sidebar remounts on each page transition, so
+// these keep a drill-down through previous versions (which the shared data leaves out) restorable.
+const visitedNodes: NavigationData['nodes'] = {};
+
 export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
   const storeData = useStore(sidebarStore);
   const favorites = useStore(favoritesStore);
   // Drill-down, restoring state and favorites need the whole catalog; until it loads the
   // snapshot only shows this page's level
   const hasFullData = storeData !== null;
-  const data = storeData ?? snapshot?.data ?? null;
+  const data = useMemo(() => {
+    if (snapshot) Object.assign(visitedNodes, snapshot.data.nodes);
+    return storeData ? withSnapshotNodes(storeData, visitedNodes) : (snapshot?.data ?? null);
+  }, [storeData, snapshot]);
 
   // Guard against undefined data (e.g., during hydration)
   // Use useMemo to ensure stable references for roots and nodes
@@ -645,7 +654,7 @@ export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
       path: getCurrentPath(),
       title: node.title,
       badge: node.badge,
-      href: node.href,
+      href: getResourcePageHref(node),
     };
 
     toggleFavoriteAction(favoriteItem);
@@ -658,8 +667,9 @@ export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
     if (!hasFullData) return;
     // If it has an href and no children, just navigate to the URL
     const node = resolveRef(favorite.nodeKey);
-    if (favorite.href && (!node?.pages || node.pages.length === 0)) {
-      window.location.href = favorite.href;
+    const href = getFavoriteHref(favorite, node);
+    if (href) {
+      window.location.href = href;
       return;
     }
 

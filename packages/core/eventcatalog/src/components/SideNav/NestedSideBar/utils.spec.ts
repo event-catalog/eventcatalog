@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationData } from '@stores/sidebar-store/state';
+import { getClientNavigationData } from '@stores/sidebar-store/client-data';
 import {
   buildSidebarSnapshot,
   canCollapseGroup,
@@ -12,7 +13,9 @@ import {
   isGroupCollapsed,
   toggleGroupCollapsed,
   isResourceRef,
+  getFavoriteHref,
   getResourcePageHref,
+  withSnapshotNodes,
 } from './utils';
 
 const preferences = (expanded: string[] = [], collapsed: string[] = []) => createSectionCollapsePreferences(expanded, collapsed);
@@ -108,6 +111,31 @@ describe('findNodeKeyByUrl', () => {
 
   it('falls back to the available channel version', () => {
     expect(findNodeKeyByUrl('/docs/channels/product-events/latest', nodes, nodeLookup)).toBe(channelKey);
+  });
+
+  it('selects the sidebar of the message version on its schema and trigger pages', () => {
+    const schemaNodes = {
+      'event:order-created': 'event:order-created:1.0.0',
+      'event:order-created:1.0.0': { type: 'item', title: 'Order Created' },
+      'event:order-created:0.6.0': { type: 'item', title: 'Order Created' },
+    };
+    const schemaLookup = buildNodeLookup(schemaNodes as any);
+
+    expect(findNodeKeyByUrl('/schemas/events/order-created/0.6.0', schemaNodes, schemaLookup)).toBe('event:order-created:0.6.0');
+    expect(findNodeKeyByUrl('/schemas/events/order-created/1.0.0', schemaNodes, schemaLookup)).toBe('event:order-created:1.0.0');
+    expect(findNodeKeyByUrl('/triggers/events/order-created/0.6.0', schemaNodes, schemaLookup)).toBe('event:order-created:0.6.0');
+  });
+
+  it('selects the current version for a URL without one, whatever order the versions come in', () => {
+    const domainNodes = {
+      'domain:payments': 'domain:payments:1.0.0',
+      'domain:payments:1.0.0': { type: 'item', title: 'Payments' },
+      'domain:payments:0.9.0': { type: 'item', title: 'Payments' },
+    };
+    const domainLookup = buildNodeLookup(domainNodes as any);
+
+    expect(findNodeKeyByUrl('/docs/domains/payments/language', domainNodes, domainLookup)).toBe('domain:payments:1.0.0');
+    expect(findNodeKeyByUrl('/docs/domains/payments/latest', domainNodes, domainLookup)).toBe('domain:payments:1.0.0');
   });
 
   it('selects the team sidebar on the team page and its Owned Resources page', () => {
@@ -261,5 +289,75 @@ describe('getResourcePageHref', () => {
       })
     ).toBe('/docs/services/orders/1.0.0');
     expect(getResourcePageHref({ type: 'item', title: 'Domains', pages: ['domain:orders'] })).toBeUndefined();
+  });
+});
+
+describe('previous versions of a resource', () => {
+  const allVersions: NavigationData = {
+    roots: ['list:services'],
+    nodes: {
+      'list:services': { type: 'item', title: 'Services', pages: ['service:shipping:2.0.0'] },
+      'service:shipping': 'service:shipping:2.0.0',
+      'service:shipping:2.0.0': {
+        type: 'item',
+        title: 'Shipping',
+        pages: [{ type: 'group', title: 'Inbound Messages', pages: ['event:order-paid:1.0.0'] }],
+      },
+      'service:shipping:1.0.0': {
+        type: 'item',
+        title: 'Shipping (legacy)',
+        pages: [{ type: 'group', title: 'Inbound Messages', pages: ['event:order-placed:1.0.0'] }],
+      },
+      'event:order-paid:1.0.0': { type: 'item', title: 'Order Paid' },
+      'event:order-placed:1.0.0': { type: 'item', title: 'Order Placed' },
+    },
+  };
+  const shared = getClientNavigationData(allVersions);
+
+  it('on an old version’s page, the sidebar shows that version once the shared data has loaded', () => {
+    const snapshot = buildSidebarSnapshot(allVersions, '/docs/services/shipping/1.0.0');
+    const data = withSnapshotNodes(shared, snapshot.data.nodes);
+
+    expect(shared.nodes['service:shipping:1.0.0']).toBeUndefined();
+    expect(getStackForUrl('/docs/services/shipping/1.0.0', data).at(-1)?.key).toBe('service:shipping:1.0.0');
+    expect(data.nodes['event:order-placed:1.0.0']).toEqual({ type: 'item', title: 'Order Placed' });
+  });
+
+  it('on the current version’s page, the shared data is used as it is', () => {
+    const snapshot = buildSidebarSnapshot(allVersions, '/docs/services/shipping/latest');
+
+    expect(withSnapshotNodes(shared, snapshot.data.nodes)).toBe(shared);
+    expect(getStackForUrl('/docs/services/shipping/latest', shared).at(-1)?.key).toBe('service:shipping:2.0.0');
+  });
+
+  it('after going through several old versions, the entries of every page visited are kept', () => {
+    const fromServicePage = buildSidebarSnapshot(allVersions, '/docs/services/shipping/1.0.0').data.nodes;
+    const fromOtherPage = { 'event:order-placed:0.9.0': { type: 'item' as const, title: 'Order Placed (legacy)' } };
+    const data = withSnapshotNodes(shared, { ...fromServicePage, ...fromOtherPage });
+
+    expect(data.nodes['service:shipping:1.0.0']).toBeDefined();
+    expect(data.nodes['event:order-placed:0.9.0']).toBeDefined();
+  });
+});
+
+describe('getFavoriteHref', () => {
+  const href = '/docs/events/order-created/0.6.0';
+
+  it('opens the page of a favorite whose entry is not in the sidebar data, such as a previous version', () => {
+    expect(getFavoriteHref({ href }, null)).toBe(href);
+  });
+
+  it('opens a favorite without children at its page', () => {
+    expect(getFavoriteHref({ href }, { type: 'item', title: 'Order Created' })).toBe(href);
+  });
+
+  it('opens a favorite with children in the sidebar', () => {
+    expect(
+      getFavoriteHref({ href }, { type: 'item', title: 'Order Created', pages: ['event:order-created:0.6.0'] })
+    ).toBeUndefined();
+  });
+
+  it('opens nothing directly for a favorite saved without a page', () => {
+    expect(getFavoriteHref({}, null)).toBeUndefined();
   });
 });

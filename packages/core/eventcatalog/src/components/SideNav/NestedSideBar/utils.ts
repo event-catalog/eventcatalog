@@ -34,14 +34,19 @@ export const resolveNavRef = (nodes: NavigationData['nodes'], ref: ChildRef): Na
   return node;
 };
 
-/** Map of "type:id" → versioned node key, used to match URLs to nodes. */
+/**
+ * Map of "type:id" → versioned node key, used to match URLs to nodes. Where a resource has several versions, its
+ * unversioned alias (e.g. "domain:E-Commerce" -> "domain:E-Commerce:1.0.0") picks the current one.
+ */
 export const buildNodeLookup = (nodes: NavigationData['nodes']): Map<string, string> => {
   const lookup = new Map<string, string>();
+  const aliases = new Map<string, string>();
 
   Object.entries(nodes).forEach(([key, value]) => {
-    // Skip keys that are references (string values pointing to other keys)
-    // These are unversioned aliases like "domain:E-Commerce" -> "domain:E-Commerce:1.0.0"
-    if (typeof value === 'string') return;
+    if (typeof value === 'string') {
+      if (typeof nodes[value] === 'object') aliases.set(key, value);
+      return;
+    }
 
     // Key formats:
     // - "type:id:version" (e.g., "service:OrdersService:0.0.3")
@@ -58,6 +63,7 @@ export const buildNodeLookup = (nodes: NavigationData['nodes']): Map<string, str
     }
   });
 
+  aliases.forEach((target, key) => lookup.set(key, target));
   return lookup;
 };
 
@@ -123,6 +129,17 @@ export const buildSidebarSnapshot = (data: NavigationData, url: string): Sidebar
   level.entries.forEach(include);
 
   return { url, stack, data: { roots: data.roots, nodes } };
+};
+
+/**
+ * The full navigation data with the entries of the pages visited added. The shared data leaves out previous versions
+ * of resources (see getClientNavigationData), so an old version's entry only comes in its page's snapshot, and a
+ * drill-down through several old versions needs the snapshots of the pages it went through.
+ */
+export const withSnapshotNodes = (data: NavigationData, visitedNodes: NavigationData['nodes']): NavigationData => {
+  const missing = Object.entries(visitedNodes).filter(([key]) => !(key in data.nodes));
+  if (missing.length === 0) return data;
+  return { ...data, nodes: { ...data.nodes, ...Object.fromEntries(missing) } };
 };
 
 /**
@@ -233,6 +250,16 @@ export const findNodeKeyByUrl = (
     { pattern: /^\/visualiser\/events\/([^/]+)\/([^/]+)/, type: 'event' },
     { pattern: /^\/visualiser\/commands\/([^/]+)\/([^/]+)/, type: 'command' },
     { pattern: /^\/visualiser\/queries\/([^/]+)\/([^/]+)/, type: 'query' },
+    // Schemas stay in the sidebar of the version they belong to
+    { pattern: /^\/schemas\/events\/([^/]+)\/([^/]+)/, type: 'event' },
+    { pattern: /^\/schemas\/commands\/([^/]+)\/([^/]+)/, type: 'command' },
+    { pattern: /^\/schemas\/queries\/([^/]+)\/([^/]+)/, type: 'query' },
+    { pattern: /^\/schemas\/services\/([^/]+)\/([^/]+)/, type: 'service' },
+    { pattern: /^\/schemas\/data-products\/([^/]+)\/([^/]+)/, type: 'data-product' },
+    // A message's trigger paths stay in the sidebar of that message version
+    { pattern: /^\/triggers\/events\/([^/]+)\/([^/]+)/, type: 'event' },
+    { pattern: /^\/triggers\/commands\/([^/]+)\/([^/]+)/, type: 'command' },
+    { pattern: /^\/triggers\/queries\/([^/]+)\/([^/]+)/, type: 'query' },
     // Channels
     { pattern: /^\/docs\/channels\/([^/]+)\/([^/]+)/, type: 'channel' },
     { pattern: /^\/visualiser\/channels\/([^/]+)\/([^/]+)/, type: 'channel' },
@@ -334,4 +361,14 @@ export const getResourcePageHref = (node: NavNode): string | undefined => {
     return undefined;
   };
   return find(node.pages);
+};
+
+/**
+ * Where a favorite opens directly, rather than in the sidebar: an item without children, or a resource whose entry
+ * isn't in the sidebar data (the shared data leaves out previous versions nothing links to), opened at its page.
+ */
+export const getFavoriteHref = (favorite: { href?: string }, node: NavNode | null): string | undefined => {
+  if (!favorite.href) return undefined;
+  if (!node || !node.pages || node.pages.length === 0) return favorite.href;
+  return undefined;
 };

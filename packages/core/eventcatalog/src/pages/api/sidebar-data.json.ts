@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getNestedSideBarData } from '@stores/sidebar-store/state';
+import { getClientNavigationData } from '@stores/sidebar-store/client-data';
 
 const isDev = import.meta.env.DEV;
 
@@ -10,7 +11,8 @@ const isDev = import.meta.env.DEV;
  * (`withBuildId`), so each deploy fetches its own rather than a cached copy of the last one's.
  */
 export const GET: APIRoute = async () => {
-  const sidebarData = await getNestedSideBarData();
+  // Without previous versions nothing links to: their pages bring their own entry (see getClientNavigationData)
+  const sidebarData = getClientNavigationData(await getNestedSideBarData());
 
   return new Response(JSON.stringify(sidebarData), {
     headers: {
