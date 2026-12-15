@@ -13,6 +13,7 @@ import {
   isGroupCollapsed,
   toggleGroupCollapsed,
   isResourceRef,
+  getFavoriteHref,
   getResourcePageHref,
   withSnapshotNodes,
 } from './utils';
@@ -327,5 +328,27 @@ describe('previous versions of a resource', () => {
 
     expect(withSnapshotNodes(shared, snapshot)).toBe(shared);
     expect(getStackForUrl('/docs/services/shipping/latest', shared).at(-1)?.key).toBe('service:shipping:2.0.0');
+  });
+});
+
+describe('getFavoriteHref', () => {
+  const href = '/docs/events/order-created/0.6.0';
+
+  it('opens the page of a favorite whose entry is not in the sidebar data, such as a previous version', () => {
+    expect(getFavoriteHref({ href }, null)).toBe(href);
+  });
+
+  it('opens a favorite without children at its page', () => {
+    expect(getFavoriteHref({ href }, { type: 'item', title: 'Order Created' })).toBe(href);
+  });
+
+  it('opens a favorite with children in the sidebar', () => {
+    expect(
+      getFavoriteHref({ href }, { type: 'item', title: 'Order Created', pages: ['event:order-created:0.6.0'] })
+    ).toBeUndefined();
+  });
+
+  it('opens nothing directly for a favorite saved without a page', () => {
+    expect(getFavoriteHref({}, null)).toBeUndefined();
   });
 });

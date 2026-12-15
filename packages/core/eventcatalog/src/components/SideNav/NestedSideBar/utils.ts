@@ -361,3 +361,13 @@ export const getResourcePageHref = (node: NavNode): string | undefined => {
   };
   return find(node.pages);
 };
+
+/**
+ * Where a favorite opens directly, rather than in the sidebar: an item without children, or a resource whose entry
+ * isn't in the sidebar data (the shared data leaves out previous versions nothing links to), opened at its page.
+ */
+export const getFavoriteHref = (favorite: { href?: string }, node: NavNode | null): string | undefined => {
+  if (!favorite.href) return undefined;
+  if (!node || !node.pages || node.pages.length === 0) return favorite.href;
+  return undefined;
+};

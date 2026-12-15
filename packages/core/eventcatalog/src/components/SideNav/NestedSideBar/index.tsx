@@ -27,6 +27,7 @@ import {
   withSnapshotNodes,
   getBadgeClasses,
   isResourceRef,
+  getFavoriteHref,
   getResourcePageHref,
   getDefaultCollapsedState,
   isGroupCollapsed,
@@ -649,7 +650,7 @@ export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
       path: getCurrentPath(),
       title: node.title,
       badge: node.badge,
-      href: node.href,
+      href: getResourcePageHref(node),
     };
 
     toggleFavoriteAction(favoriteItem);
@@ -662,8 +663,9 @@ export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
     if (!hasFullData) return;
     // If it has an href and no children, just navigate to the URL
     const node = resolveRef(favorite.nodeKey);
-    if (favorite.href && (!node?.pages || node.pages.length === 0)) {
-      window.location.href = favorite.href;
+    const href = getFavoriteHref(favorite, node);
+    if (href) {
+      window.location.href = href;
       return;
     }
 
