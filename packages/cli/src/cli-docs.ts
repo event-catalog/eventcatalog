@@ -1309,6 +1309,58 @@ export const cliFunctions: CLIFunctionDoc[] = [
     ],
   },
   {
+    name: 'addEventToDataStore',
+    description: 'Adds an event the data store sends or receives itself (e.g. change data capture)',
+    category: 'Data Stores',
+    args: [
+      { name: 'id', type: 'string', required: true, description: 'The ID of the data store' },
+      { name: 'direction', type: 'string', required: true, description: 'Direction: "sends" or "receives"' },
+      { name: 'event', type: 'json', required: true, description: 'Event reference: {id, version, to?/from?}' },
+      { name: 'version', type: 'string', required: false, description: 'Specific data store version' },
+    ],
+    examples: [
+      {
+        description: 'Data store publishes change events',
+        command: 'npx @eventcatalog/cli addEventToDataStore "orders-db" "sends" \'{"id":"OrderRowChanged","version":"1.0.0"}\'',
+      },
+    ],
+  },
+  {
+    name: 'addCommandToDataStore',
+    description: 'Adds a command the data store sends or receives itself',
+    category: 'Data Stores',
+    args: [
+      { name: 'id', type: 'string', required: true, description: 'The ID of the data store' },
+      { name: 'direction', type: 'string', required: true, description: 'Direction: "sends" or "receives"' },
+      { name: 'command', type: 'json', required: true, description: 'Command reference: {id, version, to?/from?}' },
+      { name: 'version', type: 'string', required: false, description: 'Specific data store version' },
+    ],
+    examples: [
+      {
+        description: 'Data store receives a command',
+        command:
+          'npx @eventcatalog/cli addCommandToDataStore "orders-db" "receives" \'{"id":"ArchiveOrders","version":"1.0.0"}\'',
+      },
+    ],
+  },
+  {
+    name: 'addQueryToDataStore',
+    description: 'Adds a query the data store sends or receives itself',
+    category: 'Data Stores',
+    args: [
+      { name: 'id', type: 'string', required: true, description: 'The ID of the data store' },
+      { name: 'direction', type: 'string', required: true, description: 'Direction: "sends" or "receives"' },
+      { name: 'query', type: 'json', required: true, description: 'Query reference: {id, version, to?/from?}' },
+      { name: 'version', type: 'string', required: false, description: 'Specific data store version' },
+    ],
+    examples: [
+      {
+        description: 'Data store receives a query',
+        command: 'npx @eventcatalog/cli addQueryToDataStore "orders-db" "receives" \'{"id":"GetOrder","version":"1.0.0"}\'',
+      },
+    ],
+  },
+  {
     name: 'dataStoreHasVersion',
     description: 'Checks if a specific version of a data store exists',
     category: 'Data Stores',

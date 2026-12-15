@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import utils from '../index';
+import utils, { parseIndex } from '../index';
 
 const CATALOG_PATH = path.join(__dirname, 'catalog-build-index');
 
@@ -1272,6 +1272,57 @@ describe('buildIndex', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('data stores that send and receive messages themselves', () => {
+    it("indexes a data store's sends and receives (e.g. change data capture, a sink connector), with their channels and edges", async () => {
+      await sdk.writeDataStore({
+        id: 'orders-db',
+        name: 'Orders Database',
+        version: '1.0.0',
+        markdown: '# Orders Database',
+        container_type: 'database',
+        sends: [
+          {
+            id: 'order-row-changed',
+            version: '1.0.0',
+            to: [{ id: 'orders-cdc', version: '1.0.0', delivery_mode: 'pull' }],
+            edge: { label: 'streams row changes', description: 'Debezium reads the write-ahead log' },
+          },
+        ],
+        receives: [{ id: 'archive-orders', version: '1.0.0', from: [{ id: 'archive-commands' }] }],
+      });
+
+      const index = await sdk.buildIndex({ source: 'acme/orders', commit: '4a1b7e2' });
+
+      expect(index).toEqual({
+        indexVersion: 1,
+        source: 'acme/orders',
+        commit: '4a1b7e2',
+        resources: [
+          {
+            type: 'container',
+            id: 'orders-db',
+            version: '1.0.0',
+            name: 'Orders Database',
+            container_type: 'database',
+            contentPath: 'containers/orders-db/index.mdx',
+            contentHash: hashFile('containers/orders-db/index.mdx'),
+            sends: [
+              {
+                id: 'order-row-changed',
+                version: '1.0.0',
+                to: [{ id: 'orders-cdc', version: '1.0.0', delivery_mode: 'pull' }],
+                edge: { label: 'streams row changes', description: 'Debezium reads the write-ahead log' },
+              },
+            ],
+            receives: [{ id: 'archive-orders', version: '1.0.0', from: [{ id: 'archive-commands' }] }],
+          },
+        ],
+      });
+      // And the index is valid, delivery mode included
+      expect(parseIndex(index)).toEqual(index);
     });
   });
 

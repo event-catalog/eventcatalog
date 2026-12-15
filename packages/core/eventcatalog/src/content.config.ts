@@ -672,6 +672,10 @@ const containers = defineCollection({
         classification: dataClassificationEnum.optional(),
         residency: z.string().optional(),
         retention: z.string().optional(),
+        // Messages the container sends or receives itself, with no service doing it: e.g. change data capture
+        // (a DynamoDB stream, Debezium), storage notifications (S3 events) or sink connectors (a topic into Snowflake)
+        sends: z.array(sendsPointer).optional(),
+        receives: z.array(receivesPointer).optional(),
         // details panel toggles (aligns with your pattern)
         detailsPanel: z
           .object({
@@ -682,6 +686,7 @@ const containers = defineCollection({
             attachments: detailPanelPropertySchema.optional(),
             services: detailPanelPropertySchema.optional(),
             flows: detailPanelPropertySchema.optional(),
+            messages: detailPanelPropertySchema.optional(),
           })
           .optional(),
         services: z.array(reference('services')).optional(),

@@ -8,16 +8,17 @@ const MESSAGE_TYPES: CollectionMessageTypes[] = ['events', 'commands', 'queries'
 
 const loadTriggerPathResources = async () => {
   const { pageDataLoader } = await import('@utils/page-loaders/page-data-loader');
-  const [messageCollections, services, agents, domains] = await Promise.all([
+  const [messageCollections, services, agents, domains, containers] = await Promise.all([
     Promise.all(MESSAGE_TYPES.map((type) => pageDataLoader[type]())),
     getCollection('services'),
     getCollection('agents'),
     getCollection('domains'),
+    getCollection('containers'),
   ]);
 
   return {
     allMessages: messageCollections.flat() as CollectionEntry<CollectionMessageTypes>[],
-    receivers: [...services, ...agents, ...domains] as MessageReceiver[],
+    receivers: [...services, ...agents, ...domains, ...containers] as MessageReceiver[],
   };
 };
 

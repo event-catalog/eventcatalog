@@ -12,6 +12,8 @@ import {
   getEdgeLabelForMessageAsSource,
   getEdgeLabelForServiceAsTarget,
   getOperationFields,
+  getContainerNodeData,
+  CONTAINER_NODE_TYPE,
   withReceivesText,
   withSendsText,
 } from './utils/utils';
@@ -113,7 +115,8 @@ export const getNodesAndEdgesForChannelChain = ({
   return { nodes, edges };
 };
 
-type MessageProducerOrConsumer = CollectionEntry<'services'> | CollectionEntry<'agents'>;
+// Containers send and receive through channels themselves too (e.g. change data capture, a sink connector)
+type MessageProducerOrConsumer = CollectionEntry<'services'> | CollectionEntry<'agents'> | CollectionEntry<'containers'>;
 type ChannelPointer = { id: string; version?: string };
 type ChannelRoute = CollectionEntry<'channels'>[];
 type RoutedResource = {
@@ -137,13 +140,14 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
   const nodes: any[] = [];
   const edges: any[] = [];
 
-  const [channels, services, agents, events, commands, queries] = await Promise.all([
+  const [channels, services, agents, events, commands, queries, containers] = await Promise.all([
     getChannels(),
     getCollection('services'),
     getCollection('agents'),
     getCollection('events'),
     getCollection('commands'),
     getCollection('queries'),
+    getCollection('containers'),
   ]);
 
   const channel = channels.find((c) => c.data.id === id && c.data.version === version);
@@ -206,7 +210,7 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
     messageFlows.set(messageNodeId, flowForMessage);
   };
 
-  for (const resource of [...services, ...agents] as MessageProducerOrConsumer[]) {
+  for (const resource of [...services, ...agents, ...containers] as MessageProducerOrConsumer[]) {
     const pointerGroups = [
       { pointers: resource.data.sends ?? [], channelKey: 'to' as const, direction: 'producers' as const },
       { pointers: resource.data.receives ?? [], channelKey: 'from' as const, direction: 'consumers' as const },
@@ -259,6 +263,17 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
   };
 
   const addResourceNode = (resource: MessageProducerOrConsumer) => {
+    if (resource.collection === 'containers') {
+      addNode(
+        createNode({
+          id: generateIdForNode(resource),
+          type: CONTAINER_NODE_TYPE,
+          data: getContainerNodeData(resource, mode),
+          position: { x: 0, y: 0 },
+        })
+      );
+      return;
+    }
     addNode(
       createNode({
         id: generateIdForNode(resource),

@@ -284,6 +284,21 @@ describe('refs/orphan-messages', () => {
     expect(errors).toHaveLength(0);
   });
 
+  it.each(['container', 'dataStore'])('should not report messages a %s sends or receives itself', (resourceType) => {
+    const parsedFiles: ParsedFile[] = [
+      createParsedFile('event', 'OrderRowChanged', { id: 'OrderRowChanged', version: '1.0.0' }),
+      createParsedFile('event', 'OrderPlaced', { id: 'OrderPlaced', version: '1.0.0' }),
+      createParsedFile(resourceType, 'orders-db', {
+        id: 'orders-db',
+        version: '1.0.0',
+        sends: [{ id: 'OrderRowChanged' }],
+        receives: [{ id: 'OrderPlaced' }],
+      }),
+    ];
+
+    expect(validateOrphanMessages(parsedFiles)).toHaveLength(0);
+  });
+
   it('should not report messages that have producers field set on the message itself', () => {
     const parsedFiles: ParsedFile[] = [
       createParsedFile('event', 'OrderPlaced', {

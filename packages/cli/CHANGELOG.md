@@ -1,5 +1,14 @@
 # @eventcatalog/cli
 
+## 1.4.9
+
+### Patch Changes
+
+- Updated dependencies [438a904]
+  - @eventcatalog/sdk@2.35.0
+  - @eventcatalog/exporters@0.1.11
+  - @eventcatalog/fitness@0.1.8
+
 ## 1.4.8
 
 ### Patch Changes

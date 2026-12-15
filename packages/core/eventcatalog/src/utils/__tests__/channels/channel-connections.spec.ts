@@ -33,6 +33,20 @@ describe('getChannelConnections', () => {
     expect(connections.messages).toEqual([orderCreated]);
   });
 
+  it('finds containers that send to and receive from the channel themselves (e.g. change data capture)', () => {
+    const ordersDatabase = entry('containers', 'orders-db', '1.0.0', {
+      sends: [{ id: 'order-created', to: [{ id: 'order-events', version: '1.0.0' }] }],
+    });
+    const warehouse = entry('containers', 'warehouse', '1.0.0', {
+      receives: [{ id: 'order-created', from: [{ id: 'order-events', version: '1.0.0' }] }],
+    });
+
+    const connections = getChannelConnections(orderEvents, { ...catalog, endpoints: [ordersDatabase, warehouse] });
+
+    expect(connections.producers).toEqual([ordersDatabase]);
+    expect(connections.consumers).toEqual([warehouse]);
+  });
+
   it('treats a channel pointer without a version as the latest channel', () => {
     const orderService = service('order-service', [{ id: 'order-created', to: [{ id: 'order-events' }] }]);
 

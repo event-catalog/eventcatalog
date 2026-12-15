@@ -1,5 +1,17 @@
 # @eventcatalog/create-catalog
 
+## 4.6.5
+
+### Patch Changes
+
+- b242ab9: fix(create-eventcatalog): skip prompts when nothing can answer them, and accept `--skills` or `--no-skills`
+
+  A terminal that is not a TTY, or a run with `CI` set, no longer waits for the organization name or the skills question. Skills are left out unless `--skills` is passed. `--no-skills` skips them on an interactive terminal too.
+
+- b242ab9: fix(create-eventcatalog): spawn npm through cross-spawn 6.0.10 so catalog setup works on Windows
+
+  `cross-spawn` 6.0.8 runs `.cmd` files through `cmd.exe` with a quoted bare name. On Windows that makes `%~dp0` the current directory, so `npm.cmd` looks for `npm-cli.js` inside the new catalog and `npm install` fails. 6.0.10 runs the batch file by its resolved path.
+
 ## 4.6.4
 
 ### Patch Changes
@@ -57,6 +69,7 @@
 - eb79ef0: Every feature is now included in EventCatalog, with no plan or license key needed. Custom documentation, resource docs, custom pages, custom styles, the schema API and `schemas.txt`, Fields Explorer lineage, schema diffs, schema and directory sources, private remote files, analytics integrations, embedding, federation, the assistant, the MCP server, authentication and governance checks all work without `EVENTCATALOG_SCALE_LICENSE_KEY`, a Starter or Scale plan, or a Backstage license key. The assistant, MCP server and authentication still need server output (`output: 'server'`) and their configuration files.
 
   Breaking changes:
+
   - The billing settings page (`/settings/billing`) and the upgrade prompts are removed.
   - The EventCatalog branding (the Discord and GitHub links in the header and the footer) is always shown. `EVENTCATALOG_SHOW_BRANDING` is no longer used.
   - `EVENTCATALOG_STARTER`, `EVENTCATALOG_SCALE` and `ENABLE_EMBED` are no longer passed to the Astro runtime, and the plan helpers (`isEventCatalogStarterEnabled`, `isEventCatalogScaleEnabled` and the features gated on them) are removed from `@utils/feature`.
@@ -98,6 +111,7 @@
 - 3b46a41: Every feature is now included in EventCatalog, with no plan or license key needed. Custom documentation, resource docs, custom pages, custom styles, the schema API and `schemas.txt`, Fields Explorer lineage, schema diffs, schema and directory sources, private remote files, analytics integrations, embedding, federation, the assistant, the MCP server, authentication and governance checks all work without `EVENTCATALOG_SCALE_LICENSE_KEY`, a Starter or Scale plan, or a Backstage license key. The assistant, MCP server and authentication still need server output (`output: 'server'`) and their configuration files.
 
   Breaking changes:
+
   - The billing settings page (`/settings/billing`) and the upgrade prompts are removed.
   - The EventCatalog branding (the Discord and GitHub links in the header and the footer) is always shown. `EVENTCATALOG_SHOW_BRANDING` is no longer used.
   - `EVENTCATALOG_STARTER`, `EVENTCATALOG_SCALE` and `ENABLE_EMBED` are no longer passed to the Astro runtime, and the plan helpers (`isEventCatalogStarterEnabled`, `isEventCatalogScaleEnabled` and the features gated on them) are removed from `@utils/feature`.

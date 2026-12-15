@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
-import { createVersionedMap, satisfies, isArchivedVersion } from './util';
+import { createVersionedMap, satisfies, isArchivedVersion, findInMap } from './util';
 
 const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type Entity = CollectionEntry<'containers'>;
@@ -22,14 +22,22 @@ export const getContainers = async ({ getAllVersions = true }: Props = {}): Prom
   }
 
   // 1. Fetch collections in parallel
-  const [allContainers, allServices, allDataProducts] = await Promise.all([
+  const [allContainers, allServices, allDataProducts, allEvents, allCommands, allQueries] = await Promise.all([
     getCollection('containers'),
     getCollection('services'),
     getCollection('data-products'),
+    getCollection('events'),
+    getCollection('commands'),
+    getCollection('queries'),
   ]);
 
   // 2. Build optimized maps
   const containerMap = createVersionedMap(allContainers);
+  const messageMap = createVersionedMap([...allEvents, ...allCommands, ...allQueries]);
+  // The messages a container sends and receives itself, as services' are hydrated. Their channels (`to`/`from`) are
+  // on the raw collection entry
+  const hydrateMessages = (pointers: { id: string; version?: string }[] = []) =>
+    pointers.map((pointer) => findInMap(messageMap, pointer.id, pointer.version)).filter((message) => !!message);
 
   // 3. Filter containers
   const targetContainers = allContainers.filter((container) => {
@@ -88,6 +96,8 @@ export const getContainers = async ({ getAllVersions = true }: Props = {}): Prom
         ...container,
         data: {
           ...container.data,
+          sends: hydrateMessages(container.data.sends) as any,
+          receives: hydrateMessages(container.data.receives) as any,
           versions,
           latestVersion,
           services: servicesThatReferenceContainer,

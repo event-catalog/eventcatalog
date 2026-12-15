@@ -53,6 +53,17 @@ describe('collectMessageIdsWithFieldUsage', () => {
     expect([...ids].sort()).toEqual(['AgentPing', 'OrderCreated']);
   });
 
+  it('includes the fields a container names on the messages it sends or receives itself', () => {
+    const ids = collectMessageIdsWithFieldUsage(
+      [],
+      [],
+      [],
+      [{ data: { receives: [{ id: 'OrderRowChanged', fields: ['status'] }] } }]
+    );
+
+    expect([...ids]).toEqual(['OrderRowChanged']);
+  });
+
   it('ignores empty fields arrays', () => {
     const ids = collectMessageIdsWithFieldUsage([], [{ data: { sends: [{ id: 'EmptyFields', fields: [] }] } }], []);
     expect(ids.size).toBe(0);

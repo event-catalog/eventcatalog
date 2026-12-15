@@ -8,8 +8,12 @@ import {
 } from './utils/utils';
 import { layoutNodeGraph } from '@utils/node-graphs/layout-node-graph';
 import { MarkerType } from '@xyflow/react';
-import { findMatchingNodes } from '@utils/collections/util';
+import { createVersionedMap, findInMap, findMatchingNodes, isCurrentVersion } from '@utils/collections/util';
 import { getContainers } from '@utils/collections/containers';
+import { getChannels } from '@utils/collections/channels';
+import { getCollection } from 'astro:content';
+import type { CollectionMessageTypes } from '@types';
+import { getNodesAndEdgesForConsumedMessage, getNodesAndEdgesForProducedMessage } from './message-node-graph';
 
 interface Props {
   id: string;
@@ -22,13 +26,26 @@ interface Props {
 
 export const getNodesAndEdges = async ({ id, version, mode = 'simple', channelRenderMode = 'flat', layout = true }: Props) => {
   // 1. Fetch data
-  const containers = await getContainers();
+  const [containers, allServices, agents, rawContainers, events, commands, queries, channels] = await Promise.all([
+    getContainers(),
+    getCollection('services'),
+    getCollection('agents'),
+    getCollection('containers'),
+    getCollection('events'),
+    getCollection('commands'),
+    getCollection('queries'),
+    getChannels(),
+  ]);
 
   const nodes: any[] = [],
     edges: any[] = [];
 
   // Optimized: Use find since we're looking for a specific item
   const container = containers.find((container) => container.data.id === id && container.data.version === version);
+  // The container as written: getContainers hydrates its sends and receives to messages, and its node is drawn from
+  // this entry (as every other graph draws containers), so graphs merging their nodes (e.g. a system's) see one shape
+  // and never write one's data into the other's
+  const rawContainer = rawContainers.find((c) => c.data.id === id && c.data.version === version);
 
   // Nothing found...
   if (!container) {
@@ -130,7 +147,7 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', channelRe
       mode,
       isFocused: true,
       data: {
-        ...container.data,
+        ...(rawContainer ?? container).data,
       },
       contextMenu: buildContextMenuForResource({
         collection: 'containers',
@@ -274,9 +291,49 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', channelRe
     }
   });
 
+  // The messages the container sends and receives itself (e.g. change data capture, a storage notification or a
+  // sink connector), through the channels it names, with what else produces and consumes them: as a service's are
+  const messageMap = createVersionedMap([...events, ...commands, ...queries]);
+  const channelMap = createVersionedMap(channels);
+  const services = allServices.filter(isCurrentVersion);
+  const otherContainers = rawContainers.filter(isCurrentVersion);
+  const messageGraphProps = { services, agents, containers: otherContainers, channels, channelMap, mode };
+  // The messages are drawn against the raw container, which has the pointers (with their channels)
+  const target = rawContainer ?? container;
+
+  for (const pointer of rawContainer?.data.receives || []) {
+    const message = findInMap(messageMap, pointer.id, pointer.version) as CollectionEntry<CollectionMessageTypes> | undefined;
+    if (!message) continue;
+    const graph = getNodesAndEdgesForConsumedMessage({
+      ...messageGraphProps,
+      message,
+      targetChannels: pointer.from,
+      currentNodes: nodes,
+      target,
+    });
+    nodes.push(...graph.nodes);
+    edges.push(...graph.edges);
+  }
+
+  for (const pointer of rawContainer?.data.sends || []) {
+    const message = findInMap(messageMap, pointer.id, pointer.version) as CollectionEntry<CollectionMessageTypes> | undefined;
+    if (!message) continue;
+    const graph = getNodesAndEdgesForProducedMessage({
+      ...messageGraphProps,
+      message,
+      sourceChannels: pointer.to,
+      currentNodes: nodes,
+      currentEdges: edges,
+      source: target,
+    });
+    nodes.push(...graph.nodes);
+    edges.push(...graph.edges);
+  }
+
   // Resources that both read and write are added twice (as a writer and as a reader), keep the first
   const uniqueNodes = nodes.filter((node: any, index: number) => nodes.findIndex((n: any) => n.id === node.id) === index);
-  const graph = { nodes: uniqueNodes, edges };
+  const uniqueEdges = edges.filter((edge: any, index: number) => edges.findIndex((e: any) => e.id === edge.id) === index);
+  const graph = { nodes: uniqueNodes, edges: uniqueEdges };
 
   return layout ? await layoutNodeGraph(graph) : graph;
 };

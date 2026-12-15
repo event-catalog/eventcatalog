@@ -2763,6 +2763,100 @@ describe('resolve', () => {
       });
     });
 
+    it("resolves a data store's sends and receives and their channels, across catalogs (change data capture into a warehouse)", () => {
+      const ordersIndex = anIndex({
+        source: 'acme/orders',
+        commit: '4a1b7e2',
+        resources: [
+          {
+            type: 'event',
+            id: 'order-row-changed',
+            version: '1.0.0',
+            name: 'Order Row Changed',
+            contentPath: 'events/order-row-changed/index.mdx',
+          },
+          {
+            type: 'channel',
+            id: 'orders-cdc',
+            version: '1.0.0',
+            name: 'Orders CDC',
+            contentPath: 'channels/orders-cdc/index.mdx',
+          },
+          {
+            type: 'container',
+            id: 'orders-db',
+            version: '1.0.0',
+            name: 'Orders Database',
+            container_type: 'database',
+            sends: [{ id: 'order-row-changed', version: '1.0.0', to: [{ id: 'orders-cdc', delivery_mode: 'pull' }] }],
+            contentPath: 'containers/orders-db/index.mdx',
+          },
+        ],
+      });
+      const analyticsIndex = anIndex({
+        source: 'acme/analytics',
+        commit: '9c3d0f1',
+        resources: [
+          {
+            type: 'container',
+            id: 'warehouse',
+            version: '1.0.0',
+            name: 'Warehouse',
+            container_type: 'dataWarehouse',
+            receives: [{ id: 'order-row-changed', from: [{ id: 'orders-cdc', version: '1.0.0', delivery_mode: 'pull' }] }],
+            contentPath: 'containers/warehouse/index.mdx',
+          },
+        ],
+      });
+
+      const resolution = resolve([ordersIndex, analyticsIndex]);
+
+      expect(
+        resolution.edges.map((edge) => ({
+          from: edge.from,
+          to: edge.to,
+          direction: edge.direction,
+          via: edge.via,
+          status: edge.status,
+          resolvedFrom: edge.resolvedFrom?.source,
+        }))
+      ).toEqual([
+        {
+          from: 'orders-db',
+          to: 'order-row-changed',
+          direction: 'sends',
+          via: undefined,
+          status: 'resolved',
+          resolvedFrom: 'acme/orders',
+        },
+        {
+          from: 'orders-db',
+          to: 'orders-cdc',
+          direction: 'sends',
+          via: 'sends.to',
+          status: 'resolved',
+          resolvedFrom: 'acme/orders',
+        },
+        {
+          from: 'warehouse',
+          to: 'order-row-changed',
+          direction: 'receives',
+          via: undefined,
+          status: 'resolved',
+          resolvedFrom: 'acme/orders',
+        },
+        {
+          from: 'warehouse',
+          to: 'orders-cdc',
+          direction: 'receives',
+          via: 'receives.from',
+          status: 'resolved',
+          resolvedFrom: 'acme/orders',
+        },
+      ]);
+      expect(resolution.conflicts).toEqual([]);
+    });
+
     it('resolves versioned and unversioned channel pointers from messages and channel routes', () => {
       const paymentsIndex = anIndex({
         source: 'acme/payments',

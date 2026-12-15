@@ -13,6 +13,9 @@ interface ResourceIndex {
 
 const MESSAGE_TYPES: ResourceType[] = ['event', 'command', 'query'];
 
+/** Resources that send and receive messages (`sends`, `receives`, with channels on `to`/`from`) */
+const SENDS_AND_RECEIVES_TYPES: ResourceType[] = ['service', 'agent', 'domain', 'container', 'dataStore'];
+
 const RESOURCE_TYPE_ALIASES: Partial<Record<ResourceType, ResourceType[]>> = {
   container: ['container', 'dataStore'],
   dataStore: ['container', 'dataStore'],
@@ -317,15 +320,15 @@ const extractReferences = (parsedFile: ParsedFile): ReferenceInfo[] => {
     addReferences(references, frontmatter.dataProducts, ['dataProduct'], 'dataProducts');
     addReferences(references, frontmatter.flows, ['flow'], 'flows');
     addReferences(references, frontmatter.proposals, ['proposal'], 'proposals');
+  }
+
+  if (SENDS_AND_RECEIVES_TYPES.includes(file.resourceType)) {
     addReferences(references, frontmatter.sends, MESSAGE_TYPES, 'sends');
     addReferences(references, frontmatter.receives, MESSAGE_TYPES, 'receives');
     addTriggerReferences(references, frontmatter.receives);
   }
 
   if (file.resourceType === 'service' || file.resourceType === 'agent') {
-    addReferences(references, frontmatter.sends, MESSAGE_TYPES, 'sends');
-    addReferences(references, frontmatter.receives, MESSAGE_TYPES, 'receives');
-    addTriggerReferences(references, frontmatter.receives);
     addReferences(references, frontmatter.writesTo, ['container'], 'writesTo');
     addReferences(references, frontmatter.readsFrom, ['container'], 'readsFrom');
     addReferences(references, frontmatter.flows, ['flow'], 'flows');
@@ -503,7 +506,7 @@ const extractChannelReferences = (parsedFile: ParsedFile): ReferenceInfo[] => {
   const { file, frontmatter } = parsedFile;
   const references: ReferenceInfo[] = [];
 
-  if (file.resourceType !== 'service' && file.resourceType !== 'domain' && file.resourceType !== 'agent') {
+  if (!SENDS_AND_RECEIVES_TYPES.includes(file.resourceType)) {
     return references;
   }
 
@@ -675,7 +678,7 @@ export const validateOrphanMessages = (parsedFiles: ParsedFile[], dependencies?:
   for (const parsedFile of parsedFiles) {
     const { file, frontmatter } = parsedFile;
 
-    if (file.resourceType === 'service' || file.resourceType === 'domain' || file.resourceType === 'agent') {
+    if (SENDS_AND_RECEIVES_TYPES.includes(file.resourceType)) {
       if (frontmatter.sends && Array.isArray(frontmatter.sends)) {
         frontmatter.sends.forEach((ref: any) => {
           if (ref && ref.id) producedMessages.add(ref.id);

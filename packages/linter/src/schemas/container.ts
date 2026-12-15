@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { baseSchema, detailPanelPropertySchema } from './common';
+import { baseSchema, detailPanelPropertySchema, receivesPointerSchema, sendsPointerSchema } from './common';
 
 export const containerSchema = z
   .object({
@@ -20,6 +20,10 @@ export const containerSchema = z
     classification: z.enum(['public', 'internal', 'confidential', 'regulated']).optional(),
     residency: z.string().optional(),
     retention: z.string().optional(),
+    // Messages the container sends or receives itself, with no service doing it: e.g. change data capture (a DynamoDB
+    // stream, Debezium), storage notifications (S3 events) or sink connectors (a topic loaded into a warehouse)
+    sends: z.array(sendsPointerSchema).optional(),
+    receives: z.array(receivesPointerSchema).optional(),
     detailsPanel: z
       .object({
         versions: detailPanelPropertySchema,
@@ -29,6 +33,7 @@ export const containerSchema = z
         attachments: detailPanelPropertySchema,
         services: detailPanelPropertySchema,
         flows: detailPanelPropertySchema,
+        messages: detailPanelPropertySchema,
       })
       .optional(),
     services: z.array(z.any()).optional(),

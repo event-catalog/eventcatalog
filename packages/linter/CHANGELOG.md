@@ -1,5 +1,16 @@
 # @eventcatalog/linter
 
+## 1.7.0
+
+### Minor Changes
+
+- ee1cb45: feat(linter): accept `sends` and `receives` on containers (data stores), for messages they send or receive themselves (change data capture, storage notifications, sink connectors), and `detailsPanel.messages`. The linter checks their messages, channels (`to`/`from`) and `receives[].triggers` exist, as for services, and no longer reports a message only a container sends or receives as an orphan.
+
+### Patch Changes
+
+- Updated dependencies [438a904]
+  - @eventcatalog/sdk@2.35.0
+
 ## 1.6.0
 
 ### Minor Changes

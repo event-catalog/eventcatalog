@@ -1,0 +1,38 @@
+---
+id: analytics-warehouse
+name: Analytics Warehouse
+version: 1.0.0
+summary: Snowflake warehouse that marketing analytics run on, loaded by Kafka sink connectors.
+owners:
+  - shopping-platform
+container_type: dataWarehouse
+technology: snowflake
+access_mode: appendOnly
+purpose: Marketing analytics and campaign reporting
+classification: internal
+retention: 3y
+residency: eu-west-1
+receives:
+  - id: order-row-changed
+    version: 1.0.0
+    edge:
+      label: loads via Snowpipe
+      description: A Snowflake sink connector loads each change into the orders table every minute.
+    from:
+      - id: ordering.order-database-cdc
+        delivery_mode: pull
+  - id: order-completed
+    version: 1.0.0
+    from:
+      - id: ordering.order-events
+        delivery_mode: pull
+---
+
+<NodeGraph />
+
+### What is this?
+
+The **Analytics Warehouse** is where marketing analytics run. Kafka sink connectors load it straight from topics, with no service in between:
+
+- [[event|order-row-changed]] from the [[channel|ordering.order-database-cdc]] topic: every change to the Order Database.
+- [[event|order-completed]] from the [[channel|ordering.order-events]] topic.

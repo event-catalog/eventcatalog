@@ -1,5 +1,5 @@
 ---
-import { BoltIcon, ChatBubbleLeftIcon, MagnifyingGlassIcon, ServerIcon } from '@heroicons/react/24/outline';
+import { BoltIcon, ChatBubbleLeftIcon, CircleStackIcon, MagnifyingGlassIcon, ServerIcon } from '@heroicons/react/24/outline';
 import { getCollection } from 'astro:content';
 import path from 'node:path';
 
@@ -24,8 +24,8 @@ const messageId = data.id;
 const messageVersion = data.version;
 const latestVersion = data.latestVersion || messageVersion;
 
-// Get all services to find field usage
-const allServices = await getCollection('services');
+// Services and containers (which send and receive messages themselves, e.g. change data capture) name the fields they use
+const [allServices, allContainers] = await Promise.all([getCollection('services'), getCollection('containers')]);
 
 const matchesVersion = (pointerVersion: string | undefined) => {
   if (pointerVersion === 'latest' || pointerVersion === undefined) {
@@ -49,6 +49,7 @@ if (data.schemaPath) {
 
 // Build field usage: field → list of { service, direction }
 type FieldConsumer = {
+  resourceCollection: 'services' | 'containers';
   resourceId: string;
   resourceName: string;
   resourceVersion: string;
@@ -57,13 +58,14 @@ type FieldConsumer = {
 
 const fieldMap = new Map<string, FieldConsumer[]>();
 
-// Scan services
-for (const service of allServices) {
+// Scan services and containers
+for (const service of [...allServices, ...allContainers]) {
   for (const pointer of service.data.receives || []) {
     if (pointer.id === messageId && matchesVersion(pointer.version) && pointer.fields?.length) {
       for (const field of pointer.fields) {
         if (!fieldMap.has(field)) fieldMap.set(field, []);
         fieldMap.get(field)!.push({
+          resourceCollection: service.collection,
           resourceId: service.data.id,
           resourceName: service.data.name || service.data.id,
           resourceVersion: service.data.version,
@@ -77,6 +79,7 @@ for (const service of allServices) {
       for (const field of pointer.fields) {
         if (!fieldMap.has(field)) fieldMap.set(field, []);
         fieldMap.get(field)!.push({
+          resourceCollection: service.collection,
           resourceId: service.data.id,
           resourceName: service.data.name || service.data.id,
           resourceVersion: service.data.version,
@@ -254,10 +257,14 @@ const badge = getBadge();
                           {consumers.length > 0 ? (
                             consumers.map((consumer) => (
                               <a
-                                href={buildUrl(`/docs/services/${consumer.resourceId}/${consumer.resourceVersion}`)}
+                                href={buildUrl(`/docs/${consumer.resourceCollection}/${consumer.resourceId}/${consumer.resourceVersion}`)}
                                 class="inline-flex items-center gap-1.5 text-xs text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-accent))] transition-colors"
                               >
-                                <ServerIcon className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                                {consumer.resourceCollection === 'containers' ? (
+                                  <CircleStackIcon className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                                ) : (
+                                  <ServerIcon className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                                )}
                                 <span class="truncate">{consumer.resourceName}</span>
                               </a>
                             ))
@@ -314,10 +321,14 @@ const badge = getBadge();
                           <div class="flex flex-col gap-1">
                             {consumers.map((consumer) => (
                               <a
-                                href={buildUrl(`/docs/services/${consumer.resourceId}/${consumer.resourceVersion}`)}
+                                href={buildUrl(`/docs/${consumer.resourceCollection}/${consumer.resourceId}/${consumer.resourceVersion}`)}
                                 class="inline-flex items-center gap-1.5 text-xs text-[rgb(var(--ec-page-text-muted))] hover:text-[rgb(var(--ec-accent))] transition-colors"
                               >
-                                <ServerIcon className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                                {consumer.resourceCollection === 'containers' ? (
+                                  <CircleStackIcon className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                                ) : (
+                                  <ServerIcon className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                                )}
                                 <span class="truncate">{consumer.resourceName}</span>
                               </a>
                             ))}

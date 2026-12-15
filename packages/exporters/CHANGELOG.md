@@ -1,5 +1,12 @@
 # @eventcatalog/exporters
 
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [438a904]
+  - @eventcatalog/sdk@2.35.0
+
 ## 0.1.10
 
 ### Patch Changes

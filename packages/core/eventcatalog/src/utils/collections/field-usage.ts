@@ -25,11 +25,12 @@ const addFieldUsageFromPointers = (messageIds: Set<string>, pointers: PointerWit
 export const collectMessageIdsWithFieldUsage = (
   agents: ResourceWithMessagePointers[],
   services: ResourceWithMessagePointers[],
-  domains: ResourceWithMessagePointers[]
+  domains: ResourceWithMessagePointers[],
+  containers: ResourceWithMessagePointers[] = []
 ): Set<string> => {
   const messageIds = new Set<string>();
 
-  for (const resource of [...agents, ...services, ...domains]) {
+  for (const resource of [...agents, ...services, ...domains, ...containers]) {
     addFieldUsageFromPointers(messageIds, resource.data.sends);
     addFieldUsageFromPointers(messageIds, resource.data.receives);
   }
@@ -38,11 +39,12 @@ export const collectMessageIdsWithFieldUsage = (
 };
 
 export const getMessageIdsWithFieldUsage = async (): Promise<Set<string>> => {
-  const [agents, services, domains] = await Promise.all([
+  const [agents, services, domains, containers] = await Promise.all([
     getCollection('agents'),
     getCollection('services'),
     getCollection('domains'),
+    getCollection('containers'),
   ]);
 
-  return collectMessageIdsWithFieldUsage(agents, services, domains);
+  return collectMessageIdsWithFieldUsage(agents, services, domains, containers);
 };

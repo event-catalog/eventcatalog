@@ -125,7 +125,13 @@ export const getServices = async ({ getAllVersions = true, returnBody = false }:
   return processedServices;
 };
 
-export const getProducersOfMessage = (services: Service[], message: CollectionEntry<'events' | 'commands' | 'queries'>) => {
+/** What sends or receives messages itself: a service, or a container (e.g. change data capture, a sink connector) */
+type SendsAndReceivesMessages = Service | CollectionEntry<'containers'>;
+
+export const getProducersOfMessage = <T extends SendsAndReceivesMessages>(
+  services: T[],
+  message: CollectionEntry<'events' | 'commands' | 'queries'>
+) => {
   return services.filter((service) => {
     return service.data.sends?.some((send) => {
       const idMatch = send.id === message.data.id;
@@ -142,7 +148,10 @@ export const getProducersOfMessage = (services: Service[], message: CollectionEn
   });
 };
 
-export const getConsumersOfMessage = (services: Service[], message: CollectionEntry<'events' | 'commands' | 'queries'>) => {
+export const getConsumersOfMessage = <T extends SendsAndReceivesMessages>(
+  services: T[],
+  message: CollectionEntry<'events' | 'commands' | 'queries'>
+) => {
   return services.filter((service) => {
     return service.data.receives?.some((receive) => {
       const idMatch = receive.id === message.data.id;

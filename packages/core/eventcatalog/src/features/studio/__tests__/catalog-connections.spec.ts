@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { buildNode } from '@eventcatalog/visualiser/studio';
-import { buildContainer, catalogNodeData, getCatalogLink } from '../catalog';
-import { getCatalogConnections, nodeCenter, planWithConnections } from '../canvas-actions';
-import { catalog, resourceByKey } from './catalog-fixture';
+import { buildContainer, buildContainerWithContents, catalogNodeData, getCatalogLink } from '../catalog';
+import { getCatalogConnections, indexCatalog, nodeCenter, planWithConnections } from '../canvas-actions';
+import type { CatalogResource } from '../catalog-resources';
+import { catalog, relations, resourceByKey, resources } from './catalog-fixture';
 
 const orderService = resourceByKey('services:OrderService');
 const orderPlaced = resourceByKey('events:OrderPlaced');
@@ -99,5 +100,76 @@ describe('planWithConnections', () => {
       'events:OrderPlaced': undefined,
       'containers:OrdersDb': checkout.id,
     });
+  });
+});
+
+// The Orders DB sends OrderRowChanged itself (change data capture), which Billing receives
+describe('data stores that send and receive messages themselves', () => {
+  const orderRowChanged: CatalogResource = {
+    ...resourceByKey('events:OrderPlaced'),
+    key: 'events:OrderRowChanged',
+    id: 'OrderRowChanged',
+    name: 'Order Row Changed',
+    url: '/docs/events/OrderRowChanged/1.0.0',
+  };
+  const cdcCatalog = indexCatalog(
+    [...resources, orderRowChanged],
+    [
+      ...relations,
+      { source: 'containers:OrdersDb', target: 'events:OrderRowChanged' },
+      { source: 'events:OrderRowChanged', target: 'services:Billing' },
+    ]
+  );
+  const cdcGroupsOf = (key: string) =>
+    Object.fromEntries(
+      getCatalogConnections(cdcCatalog.resourcesByKey.get(key)!, cdcCatalog, new Set()).map((group) => [
+        group.id,
+        group.resources.map((resource) => resource.key),
+      ])
+    );
+
+  it("finds the messages a data store sends, as a service's", () => {
+    expect(cdcGroupsOf('containers:OrdersDb')).toEqual({ sends: ['events:OrderRowChanged'] });
+  });
+
+  it('finds the data store that sends a message among what sends it', () => {
+    expect(cdcGroupsOf('events:OrderRowChanged')).toEqual({
+      senders: ['containers:OrdersDb'],
+      receivers: ['services:Billing'],
+    });
+  });
+
+  it("brings the messages a domain's data stores send with the domain", async () => {
+    const domain = cdcCatalog.resourcesByKey.get('domains:Orders')!;
+    const { nodes } = await buildContainerWithContents(domain, { x: 0, y: 0 }, cdcCatalog, []);
+
+    expect(keysOf(nodes)).toEqual(expect.arrayContaining(['containers:OrdersDb', 'events:OrderRowChanged']));
+  });
+
+  it('brings a data store a system lists, and the messages it sends, even when no service reads or writes it', async () => {
+    const archive: CatalogResource = {
+      ...resourceByKey('containers:OrdersDb'),
+      key: 'containers:Archive',
+      id: 'Archive',
+      name: 'Archive',
+      url: '/docs/containers/Archive/1.0.0',
+    };
+    const archiveCatalog = indexCatalog(
+      [...resources, orderRowChanged, archive],
+      [
+        ...relations,
+        { source: 'systems:Checkout', target: 'containers:Archive', label: 'contains' },
+        { source: 'containers:Archive', target: 'events:OrderRowChanged' },
+      ]
+    );
+
+    const { nodes } = await buildContainerWithContents(
+      archiveCatalog.resourcesByKey.get('systems:Checkout')!,
+      { x: 0, y: 0 },
+      archiveCatalog,
+      []
+    );
+
+    expect(keysOf(nodes)).toEqual(expect.arrayContaining(['containers:Archive', 'events:OrderRowChanged']));
   });
 });

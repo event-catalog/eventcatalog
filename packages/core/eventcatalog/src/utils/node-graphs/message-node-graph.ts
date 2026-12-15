@@ -36,6 +36,8 @@ import {
   buildContextMenuForService,
   buildContextMenuForResource,
   getOperationFields,
+  getContainerNodeData,
+  CONTAINER_NODE_TYPE,
 } from './utils/utils';
 import { getConsumersOfMessage, getProducersOfMessage } from '@utils/collections/services';
 import {
@@ -47,7 +49,9 @@ import { getChannelChain, isChannelsConnected } from '@utils/collections/channel
 import { getChannels } from '@utils/collections/channels';
 import { getTriggeredByOfMessage, getTriggersOfMessage, type MessageReceiver } from '@utils/collections/message-triggers';
 
-type RoutableResource = CollectionEntry<'agents'> | CollectionEntry<'services'>;
+// What sends and receives messages itself, through channels it can name: services, agents and containers (e.g. a
+// database's change data capture, or a sink connector loading a topic into a warehouse)
+type RoutableResource = CollectionEntry<'agents'> | CollectionEntry<'services'> | CollectionEntry<'containers'>;
 type ProducerConsumerResource = RoutableResource | CollectionEntry<'data-products'>;
 
 interface Props {
@@ -64,8 +68,16 @@ const isAgent = (resource: ProducerConsumerResource | RoutableResource): resourc
   resource.collection === 'agents';
 const isDataProduct = (resource: ProducerConsumerResource): resource is CollectionEntry<'data-products'> =>
   resource.collection === 'data-products';
+const isContainer = (resource: ProducerConsumerResource | MessageReceiver): resource is CollectionEntry<'containers'> =>
+  resource.collection === 'containers';
+const isRoutable = (resource: ProducerConsumerResource): resource is RoutableResource =>
+  resource.collection === 'services' || resource.collection === 'agents' || resource.collection === 'containers';
 
-const getRoutableContextMenu = (resource: RoutableResource) => {
+/** The node type a resource is drawn with: containers are drawn as data stores */
+export const getNodeType = (resource: ProducerConsumerResource | MessageReceiver) =>
+  isContainer(resource) ? CONTAINER_NODE_TYPE : resource.collection;
+
+const getRoutableContextMenu = (resource: CollectionEntry<'agents'> | CollectionEntry<'services'>) => {
   if (isAgent(resource)) {
     return buildContextMenuForAgent({
       id: resource.data.id,
@@ -82,12 +94,15 @@ const getRoutableContextMenu = (resource: RoutableResource) => {
   });
 };
 
-const getRoutableNodeData = (resource: RoutableResource, mode: 'simple' | 'full') => ({
-  title: resource.data.id,
-  mode,
-  ...(isAgent(resource) ? { agent: { ...resource.data } } : { service: { ...resource.data } }),
-  contextMenu: getRoutableContextMenu(resource),
-});
+const getRoutableNodeData = (resource: RoutableResource, mode: 'simple' | 'full') => {
+  if (isContainer(resource)) return getContainerNodeData(resource, mode);
+  return {
+    title: resource.data.id,
+    mode,
+    ...(isAgent(resource) ? { agent: { ...resource.data } } : { service: { ...resource.data } }),
+    contextMenu: getRoutableContextMenu(resource),
+  };
+};
 
 const getDataProductNodeData = (resource: CollectionEntry<'data-products'>, mode: 'simple' | 'full') => ({
   title: resource.data.id,
@@ -171,16 +186,17 @@ const getNodesAndEdges = async ({
 
   // Trigger metadata lives on raw receive pointers. Hydrated resources replace
   // those pointers with messages, so load the raw collections for this relation.
-  const [events, commands, queries, services, agents, domains] = await Promise.all([
+  const [events, commands, queries, services, agents, domains, containers] = await Promise.all([
     getCollection('events'),
     getCollection('commands'),
     getCollection('queries'),
     getCollection('services'),
     getCollection('agents'),
     getCollection('domains'),
+    getCollection('containers'),
   ]);
   const allMessages = [...events, ...commands, ...queries] as CollectionEntry<CollectionMessageTypes>[];
-  const messageReceivers = [...services, ...agents, ...domains] as MessageReceiver[];
+  const messageReceivers = [...services, ...agents, ...domains, ...containers] as MessageReceiver[];
 
   // We always render the message itself
   nodes.push({
@@ -206,24 +222,21 @@ const getNodesAndEdges = async ({
     type: message.collection,
   });
 
-  // Services are drawn at their current version, not once per archived version
-  const isDrawn = (resource: ProducerConsumerResource) => resource.collection !== 'services' || isCurrentVersion(resource);
+  // Services and containers are drawn at their current version, not once per archived version
+  const isDrawn = (resource: ProducerConsumerResource) =>
+    (resource.collection !== 'services' && resource.collection !== 'containers') || isCurrentVersion(resource);
   const producers = ((message.data.producers as ProducerConsumerResource[]) || []).filter(isDrawn);
   const consumers = ((message.data.consumers as ProducerConsumerResource[]) || []).filter(isDrawn);
 
-  // Track nodes that are both sent and received (only service-like resources)
-  const routableProducers = producers.filter(
-    (p) => p.collection === 'services' || p.collection === 'agents'
-  ) as RoutableResource[];
-  const routableConsumers = consumers.filter(
-    (c) => c.collection === 'services' || c.collection === 'agents'
-  ) as RoutableResource[];
+  // Track nodes that are both sent and received (only resources that send and receive through channels)
+  const routableProducers = producers.filter(isRoutable);
+  const routableConsumers = consumers.filter(isRoutable);
   const bothSentAndReceived = findMatchingNodes(routableProducers as any, routableConsumers as any);
 
   for (const producer of producers) {
     nodes.push({
       id: generateIdForNode(producer),
-      type: isDataProduct(producer) ? 'data-products' : producer.collection,
+      type: getNodeType(producer),
       sourcePosition: 'right',
       targetPosition: 'left',
       data: isDataProduct(producer) ? getDataProductNodeData(producer, mode) : getRoutableNodeData(producer, mode),
@@ -369,7 +382,7 @@ const getNodesAndEdges = async ({
       targetPosition: 'left',
       data: isDataProduct(consumer) ? getDataProductNodeData(consumer, mode) : getRoutableNodeData(consumer, mode),
       position: { x: 0, y: 0 },
-      type: isDataProduct(consumer) ? 'data-products' : consumer.collection,
+      type: getNodeType(consumer),
     });
 
     // Data products don't have channel configuration, so connect directly from the message
@@ -447,7 +460,7 @@ const getNodesAndEdges = async ({
       }
 
       // Can any of the consumer channels be linked to any of the producer channels?
-      // Only consider service-like producers for channel linking (data products don't have sends/receives)
+      // Only consider producers that send through channels for channel linking (data products don't have sends/receives)
       const producerChannels = routableProducers
         .map((producer) => {
           const config = producer.data.sends?.find(
@@ -626,7 +639,7 @@ const getNodesAndEdges = async ({
     appendNode(
       createNode({
         id: receiverId,
-        type: receiver.collection,
+        type: getNodeType(receiver),
         data: getTriggerReceiverNodeData(receiver, mode),
         position: { x: 0, y: 0 },
       })
@@ -725,6 +738,7 @@ export const getNodesAndEdgesForConsumedMessage = ({
   targetChannels = [],
   services,
   agents = [],
+  containers = [],
   channels,
   currentNodes = [],
   target,
@@ -735,6 +749,8 @@ export const getNodesAndEdgesForConsumedMessage = ({
   targetChannels?: { id: string; version: string }[];
   services: CollectionEntry<'services'>[];
   agents?: CollectionEntry<'agents'>[];
+  /** Containers that send the message themselves (e.g. change data capture), drawn as its producers */
+  containers?: CollectionEntry<'containers'>[];
   channels: CollectionEntry<'channels'>[];
   currentNodes: Node[];
   target: RoutableResource;
@@ -778,7 +794,7 @@ export const getNodesAndEdgesForConsumedMessage = ({
   nodes.push(
     createNode({
       id: generateIdForNode(target),
-      type: target.collection,
+      type: getNodeType(target),
       data: getRoutableNodeData(target, mode),
       position: { x: 0, y: 0 },
     })
@@ -796,6 +812,7 @@ export const getNodesAndEdgesForConsumedMessage = ({
   const producers = [
     ...getAgentProducersOfMessage(agents, message),
     ...getProducersOfMessage(services, message),
+    ...getProducersOfMessage(containers, message),
   ] as RoutableResource[];
 
   const hasProducers = producers.length > 0;
@@ -899,7 +916,7 @@ export const getNodesAndEdgesForConsumedMessage = ({
     nodes.push(
       createNode({
         id: producerId,
-        type: producer.collection,
+        type: getNodeType(producer),
         data: getRoutableNodeData(producer, mode),
         position: { x: 0, y: 0 },
       })
@@ -1085,6 +1102,7 @@ export const getNodesAndEdgesForProducedMessage = ({
   sourceChannels,
   services,
   agents = [],
+  containers = [],
   channels,
   currentNodes = [],
   currentEdges = [],
@@ -1096,6 +1114,8 @@ export const getNodesAndEdgesForProducedMessage = ({
   sourceChannels?: { id: string; version: string }[];
   services: CollectionEntry<'services'>[];
   agents?: CollectionEntry<'agents'>[];
+  /** Containers that receive the message themselves (e.g. a sink connector), drawn as its consumers */
+  containers?: CollectionEntry<'containers'>[];
   channels: CollectionEntry<'channels'>[];
   currentNodes: Node[];
   currentEdges: Edge[];
@@ -1140,7 +1160,7 @@ export const getNodesAndEdgesForProducedMessage = ({
   nodes.push(
     createNode({
       id: generateIdForNode(source),
-      type: source.collection,
+      type: getNodeType(source),
       data: getRoutableNodeData(source, mode),
       position: { x: 0, y: 0 },
     })
@@ -1230,11 +1250,12 @@ export const getNodesAndEdgesForProducedMessage = ({
   const consumers = [
     ...getAgentConsumersOfMessage(agents, message),
     ...getConsumersOfMessage(services, message),
+    ...getConsumersOfMessage(containers, message),
   ] as RoutableResource[];
 
   // TODO: Make this a UI Switch in the future....
   const latestConsumers = consumers.filter((consumer) => {
-    const collection = consumer.collection === 'agents' ? agents : services;
+    const collection = consumer.collection === 'agents' ? agents : consumer.collection === 'containers' ? containers : services;
     return getLatestVersionInCollectionById(collection as any, consumer.data.id) === consumer.data.version;
   });
 
@@ -1246,7 +1267,7 @@ export const getNodesAndEdgesForProducedMessage = ({
     nodes.push(
       createNode({
         id: consumerId,
-        type: consumer.collection,
+        type: getNodeType(consumer),
         data: getRoutableNodeData(consumer, mode),
         position: { x: 0, y: 0 },
       })

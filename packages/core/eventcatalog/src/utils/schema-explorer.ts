@@ -7,6 +7,7 @@ import { getServices, getSpecificationsForService } from '@utils/collections/ser
 import { getDomains, getSpecificationsForDomain } from '@utils/collections/domains';
 import { getDataProducts } from '@utils/collections/data-products';
 import { getAgents } from '@utils/collections/agents';
+import { getContainers } from '@utils/collections/containers';
 import { getFlowsForMessages } from '@utils/collections/flows';
 import { getOwner } from '@utils/collections/owners';
 import { buildUrl } from '@utils/url-builder';
@@ -61,14 +62,24 @@ async function buildRegistry() {
 
   // Fetch all services
   const services = await getServices({ getAllVersions: true });
-  // Producers and consumers can be services, agents, or data products. Index all three so
-  // compact { id, version } references can be resolved to a resource for display.
-  const [agents, dataProductsForRelationships] = await Promise.all([
+  // Producers and consumers can be services, agents, data products or containers (sending and receiving messages
+  // themselves). Index them all so compact { id, version } references can be resolved to a resource for display.
+  const [agents, dataProductsForRelationships, containersForRelationships] = await Promise.all([
     getAgents({ getAllVersions: true }),
     getDataProducts({ getAllVersions: true }),
+    getContainers({ getAllVersions: true }),
   ]);
-  type RelationshipResource = (typeof services)[number] | (typeof agents)[number] | (typeof dataProductsForRelationships)[number];
-  const relationshipResources: RelationshipResource[] = [...services, ...agents, ...dataProductsForRelationships];
+  type RelationshipResource =
+    | (typeof services)[number]
+    | (typeof agents)[number]
+    | (typeof dataProductsForRelationships)[number]
+    | (typeof containersForRelationships)[number];
+  const relationshipResources: RelationshipResource[] = [
+    ...services,
+    ...agents,
+    ...dataProductsForRelationships,
+    ...containersForRelationships,
+  ];
   const resourcesByReference = new Map<string, RelationshipResource>();
   const latestResourceByCollectionAndId = new Map<string, RelationshipResource>();
   for (const resource of relationshipResources) {

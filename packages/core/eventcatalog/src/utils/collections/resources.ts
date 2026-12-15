@@ -126,6 +126,7 @@ export const getResourceGroups = (
       endpointGroup('services'),
       endpointGroup('agents'),
       endpointGroup('data-products'),
+      endpointGroup('containers'),
       { collection: 'channels', items: related.messageChannels || [] },
       { collection: 'flows', items: related.messageFlows || [] },
       ...messageGroups(uniqueResources([...(related.messageTriggers || []), ...(related.messageTriggeredBy || [])])),
@@ -133,12 +134,13 @@ export const getResourceGroups = (
     ];
   }
 
-  // A channel's resources are the services and agents that send to or receive from it, and the messages on it.
+  // A channel's resources are the services, agents and containers that send to or receive from it, and the messages on it.
   if (ownerCollection === 'channels') {
     const endpoints = uniqueResources([...(related.channelProducers || []), ...(related.channelConsumers || [])]);
     return [
       { collection: 'services', items: endpoints.filter((endpoint) => endpoint.collection === 'services') },
       { collection: 'agents', items: endpoints.filter((endpoint) => endpoint.collection === 'agents') },
+      { collection: 'containers', items: endpoints.filter((endpoint) => endpoint.collection === 'containers') },
       ...messageGroups(related.channelMessages || []),
       adrGroup,
     ];
@@ -227,9 +229,9 @@ export const getResourceRelationship = (
     if (consumes) return 'consumes';
     return undefined;
   }
-  // A channel transports messages; services and agents produce messages onto it or receive them from it.
+  // A channel transports messages; services, agents and containers produce messages onto it or receive them from it.
   if (ownerCollection === 'channels') {
-    if (collection !== 'services' && collection !== 'agents') return 'transports';
+    if (collection !== 'services' && collection !== 'agents' && collection !== 'containers') return 'transports';
     const produces = includesResource(related.channelProducers, item);
     const receives = includesResource(related.channelConsumers, item);
     if (produces && receives) return 'produces-and-receives-messages';

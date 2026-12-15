@@ -1,0 +1,24 @@
+---
+id: ordering.order-database-cdc
+name: Order Database CDC
+version: 1.0.0
+summary: |
+  Kafka topic that Debezium fills with a change event for every insert, update and delete in the Order Database.
+owners:
+  - ordering-platform
+address: ordering.public.orders
+protocols:
+  - kafka
+type: stream
+deliveryGuarantee: at-least-once
+---
+
+## Overview
+
+Debezium reads the [[container|order-database]]'s write-ahead log and publishes a [[event|order-row-changed]] for every change to the `orders` table. A Snowflake sink connector loads it into the [[container|analytics-warehouse]].
+
+<ChannelInformation />
+
+## Architecture diagram
+
+<NodeGraph />

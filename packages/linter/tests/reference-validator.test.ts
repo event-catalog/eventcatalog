@@ -299,6 +299,50 @@ describe('validateReferences', () => {
     );
   });
 
+  // Containers (data stores) send and receive messages themselves, e.g. change data capture or a sink connector
+  describe.each(['container', 'dataStore'])('a %s that sends and receives messages itself', (resourceType) => {
+    it('passes when its messages, channels and triggers exist', () => {
+      const parsedFiles: ParsedFile[] = [
+        createParsedFile(resourceType, 'orders-db', {
+          id: 'orders-db',
+          version: '1.0.0',
+          sends: [{ id: 'order-row-changed', version: '1.0.0', to: [{ id: 'orders-db-cdc', delivery_mode: 'pull' }] }],
+          receives: [{ id: 'order-placed', from: [{ id: 'orders' }], triggers: [{ id: 'order-row-changed' }] }],
+        }),
+        createParsedFile('event', 'order-row-changed', { id: 'order-row-changed', version: '1.0.0' }),
+        createParsedFile('event', 'order-placed', { id: 'order-placed', version: '1.0.0' }),
+        createParsedFile('channel', 'orders-db-cdc', { id: 'orders-db-cdc', version: '1.0.0' }),
+        createParsedFile('channel', 'orders', { id: 'orders', version: '1.0.0' }),
+      ];
+
+      expect(validateReferences(parsedFiles)).toHaveLength(0);
+    });
+
+    it('reports messages, channels and triggers that do not exist', () => {
+      const parsedFiles: ParsedFile[] = [
+        createParsedFile(resourceType, 'orders-db', {
+          id: 'orders-db',
+          version: '1.0.0',
+          sends: [{ id: 'missing-event', to: [{ id: 'missing-stream' }] }],
+          receives: [
+            { id: 'order-placed', version: '2.0.0', from: [{ id: 'missing-topic' }], triggers: [{ id: 'missing-trigger' }] },
+          ],
+        }),
+        createParsedFile('event', 'order-placed', { id: 'order-placed', version: '1.0.0' }),
+      ];
+
+      const errors = validateReferences(parsedFiles);
+
+      expect(errors.map((error) => [error.field, error.rule])).toEqual([
+        ['sends[0]', 'refs/resource-exists'],
+        ['receives[0]', 'refs/valid-version-range'],
+        ['receives[0].triggers[0]', 'refs/resource-exists'],
+        ['sends[0].to[0]', 'refs/channel-exists'],
+        ['receives[0].from[0]', 'refs/channel-exists'],
+      ]);
+    });
+  });
+
   it('should validate domain references to agents, systems, data products, and flows', () => {
     const parsedFiles: ParsedFile[] = [
       createParsedFile('domain', 'sales', {

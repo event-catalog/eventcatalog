@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OrderRowChanged",
+  "description": "Debezium change event for a row in the orders table",
+  "type": "object",
+  "definitions": {
+    "row": {
+      "type": "object",
+      "properties": {
+        "order_id": { "type": "string", "format": "uuid" },
+        "customer_id": { "type": "string", "format": "uuid" },
+        "status": { "type": "string" },
+        "total_cents": { "type": "integer", "minimum": 0 },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order_id", "customer_id", "status"]
+    }
+  },
+  "properties": {
+    "op": {
+      "type": "string",
+      "enum": ["c", "u", "d", "r"],
+      "description": "The change: c (insert), u (update), d (delete) or r (snapshot read)"
+    },
+    "before": {
+      "oneOf": [{ "$ref": "#/definitions/row" }, { "type": "null" }],
+      "description": "The row before the change (null for inserts)"
+    },
+    "after": {
+      "oneOf": [{ "$ref": "#/definitions/row" }, { "type": "null" }],
+      "description": "The row after the change (null for deletes)"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "db": { "type": "string" },
+        "table": { "type": "string", "const": "orders" },
+        "lsn": {
+          "type": "integer",
+          "description": "Position in the write-ahead log"
+        }
+      },
+      "required": ["db", "table"]
+    },
+    "ts_ms": {
+      "type": "integer",
+      "description": "When Debezium processed the change, in epoch milliseconds"
+    }
+  },
+  "required": ["op", "source", "ts_ms"]
+}

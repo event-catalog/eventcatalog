@@ -404,6 +404,17 @@ export const buildContextMenuForResource = ({
   ];
 };
 
+/** The node type the visualiser draws a container (data store) with */
+export const CONTAINER_NODE_TYPE = 'data';
+
+/** A container's (data store's) node data, as the visualiser's data node reads it (`data.data`) */
+export const getContainerNodeData = (container: CollectionItem, mode: 'simple' | 'full') => ({
+  title: container.data.id,
+  mode,
+  data: { ...container.data },
+  contextMenu: buildContextMenuForResource({ collection: 'containers', id: container.data.id, version: container.data.version }),
+});
+
 /**
  * Context menu for a system node on the System Diagram.
  * Offers the system's documentation, its architecture map, and its own context view.

@@ -76,14 +76,17 @@ export const createResourcesCatalog = () => {
     ]),
     messages: once(async () => [...(await getEvents()), ...(await getCommands()), ...(await getQueries())]),
     // Raw entries keep the channel and trigger pointers on sends/receives that hydration drops.
-    // Like the sidebar, channels use the current services and agents and triggers use every version.
+    // Like the sidebar, channels use the current services, agents and containers and triggers use every version.
     currentEndpoints: once(async () =>
-      [...(await getCollection('services')), ...(await getCollection('agents'))].filter(isCurrentVersion)
+      [...(await getCollection('services')), ...(await getCollection('agents')), ...(await getCollection('containers'))].filter(
+        isCurrentVersion
+      )
     ),
     receivers: once(async () => [
       ...(await getCollection('services')),
       ...(await getCollection('agents')),
       ...(await getCollection('domains')),
+      ...(await getCollection('containers')),
     ]),
   };
   return catalog;

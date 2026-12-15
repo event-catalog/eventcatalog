@@ -3,7 +3,11 @@ import type { CollectionMessageTypes } from '@types';
 import { getItemsFromCollectionByIdAndSemverOrLatest, versionMatches } from './util';
 
 type Message = CollectionEntry<CollectionMessageTypes>;
-export type MessageReceiver = CollectionEntry<'services'> | CollectionEntry<'domains'> | CollectionEntry<'agents'>;
+export type MessageReceiver =
+  | CollectionEntry<'services'>
+  | CollectionEntry<'domains'>
+  | CollectionEntry<'agents'>
+  | CollectionEntry<'containers'>;
 
 interface TriggerPointer {
   id: string;

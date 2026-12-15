@@ -679,6 +679,50 @@ describe('hydrate', () => {
     expect(result).toEqual({ fetched: 3, written: 3 });
   });
 
+  it('hydrates a data store that sends messages itself, end to end, keeping its sends, channels and schema', async () => {
+    // A source catalog with a database whose change data capture goes through a topic, and its schema file
+    const sourceDir = path.join(testDirectory, 'orders-catalog');
+    const sdk = utils(sourceDir);
+    await sdk.writeDataStore({
+      id: 'orders-db',
+      name: 'Orders Database',
+      version: '1.0.0',
+      markdown: '# Orders Database',
+      container_type: 'database',
+      sends: [
+        {
+          id: 'order-row-changed',
+          version: '1.0.0',
+          to: [{ id: 'orders-cdc', version: '1.0.0', delivery_mode: 'pull' }],
+          edge: { label: 'streams row changes' },
+        },
+      ],
+    });
+    await sdk.addFileToDataStore('orders-db', { content: 'CREATE TABLE orders ();', fileName: 'schema.sql' });
+    const index = await sdk.buildIndex({ source: 'acme/orders', commit: '4a1b7e2' });
+
+    const fetch: Fetcher = async (request) => fs.readFile(path.join(sourceDir, request.path));
+    const result = await hydrate(resolve([index]), { outDir, localSource: 'acme/central', fetch });
+
+    const hydratedDir = path.join(outDir, (await fs.readdir(outDir)).find((entry) => entry.startsWith('acme-orders--'))!);
+    const hydratedCatalog = utils(hydratedDir);
+    expect(await hydratedCatalog.getDataStore('orders-db')).toMatchObject({
+      id: 'orders-db',
+      sends: [
+        {
+          id: 'order-row-changed',
+          version: '1.0.0',
+          to: [{ id: 'orders-cdc', version: '1.0.0', delivery_mode: 'pull' }],
+          edge: { label: 'streams row changes' },
+        },
+      ],
+    });
+    await expect(fs.readFile(path.join(hydratedDir, 'containers/orders-db/schema.sql'), 'utf-8')).resolves.toBe(
+      'CREATE TABLE orders ();'
+    );
+    expect(result).toEqual({ fetched: 2, written: 2 });
+  });
+
   it('fetches arbitrary resource sidecars as separate files', async () => {
     const files: Record<string, Buffer> = {
       'services/payment-service/index.mdx': Buffer.from('# Payment Service'),

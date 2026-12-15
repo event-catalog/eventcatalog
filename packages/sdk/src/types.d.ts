@@ -153,7 +153,7 @@ export type SendsPointer = {
   id: string;
   version?: string;
   fields?: string[];
-  to?: ChannelPointer[];
+  to?: MessageChannelPointer[];
   group?: string;
   /** How the edge to the message is drawn in diagrams */
   edge?: EdgeText;
@@ -169,7 +169,7 @@ export type ReceivesPointer = {
   id: string;
   version?: string;
   fields?: string[];
-  from?: ChannelPointer[];
+  from?: MessageChannelPointer[];
   group?: string;
   triggers?: TriggerPointer[];
   /** How the edge from the message is drawn in diagrams */
@@ -196,6 +196,12 @@ export interface ResourceGroup {
 
 export interface ChannelPointer extends ResourcePointer {
   parameters?: Record<string, string>;
+}
+
+/** A channel a message is sent to (`sends[].to`) or received from (`receives[].from`) */
+export interface MessageChannelPointer extends ChannelPointer {
+  /** How the channel delivers the message: pushed to the consumer, pulled by it (e.g. a stream it polls), or both */
+  delivery_mode?: 'push' | 'pull' | 'push-pull';
 }
 
 export type Operation = {
@@ -667,11 +673,16 @@ export interface Container extends BaseSchema {
   classification?: DataClassification;
   residency?: string;
   retention?: string;
+  /** Messages the container sends itself, with no service doing it: e.g. change data capture (a DynamoDB stream, Debezium) or storage notifications (S3 events) */
+  sends?: SendsPointer[];
+  /** Messages the container receives itself, with no service doing it: e.g. a sink connector loading a topic into a warehouse */
+  receives?: ReceivesPointer[];
   detailsPanel?: {
     versions?: DetailPanelProperty;
     repository?: DetailPanelProperty;
     owners?: DetailPanelProperty;
     changelog?: DetailPanelProperty;
+    messages?: DetailPanelProperty;
   };
 }
 

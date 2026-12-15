@@ -226,6 +226,11 @@ export const getCatalogForceGraph = async (): Promise<{ nodes: CatalogGraphNode[
     for (const flow of data.flows ?? []) addLink(key, nodeKey('flows', refId(flow)!), 'part of');
   }
 
+  // Containers sending and receiving messages themselves (e.g. change data capture, a sink connector)
+  for (const container of collections.containers) {
+    addMessageLinks(nodeKey('containers', container.data.id), container.data as any);
+  }
+
   for (const system of collections.systems) {
     const key = nodeKey('systems', system.data.id);
     const data = system.data as any;

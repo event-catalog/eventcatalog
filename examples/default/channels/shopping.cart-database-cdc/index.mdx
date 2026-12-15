@@ -1,0 +1,24 @@
+---
+id: shopping.cart-database-cdc
+name: Cart Database CDC
+version: 1.0.0
+summary: |
+  Kafka topic that Debezium fills with a change event for every insert, update and delete in the Cart Database.
+owners:
+  - shopping-platform
+address: shopping.public.cart_items
+protocols:
+  - kafka
+type: stream
+deliveryGuarantee: at-least-once
+---
+
+## Overview
+
+Debezium reads the [[container|cart-database]]'s write-ahead log and publishes a [[event|cart-row-changed]] for every change to the `cart_items` table. No service publishes to this topic: the database does, through the connector.
+
+<ChannelInformation />
+
+## Architecture diagram
+
+<NodeGraph />

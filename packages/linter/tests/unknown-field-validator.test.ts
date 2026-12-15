@@ -315,6 +315,34 @@ describe('validateUnknownFieldsForFile', () => {
     expect(errors[0].message).toContain('service');
   });
 
+  it('accepts sends and receives on a container, and reports unknown keys inside them', () => {
+    const errors = validateUnknownFieldsForFile(
+      createParsedFile('container', {
+        id: 'orders-db',
+        name: 'Orders DB',
+        version: '1.0.0',
+        container_type: 'database',
+        sends: [{ id: 'order-row-changed', to: [{ id: 'orders-db-cdc', delivery_mode: 'pull' }], edge: { label: 'streams' } }],
+        receives: [{ id: 'order-placed', fom: [{ id: 'orders' }], triggers: [{ id: 'order-row-changed' }] }],
+        detailsPanel: { messages: { visible: false } },
+      })
+    );
+
+    expect(errors.map((error) => [error.field, error.message])).toEqual([
+      ['receives[0].fom', 'Unknown property "receives[0].fom". Did you mean "from"?'],
+    ]);
+  });
+
+  it('counts containers among the resources sends is valid on', () => {
+    const errors = validateUnknownFieldsForFile(
+      createParsedFile('event', { id: 'order-created', name: 'Order Created', version: '1.0.0', sends: [{ id: 'x' }] })
+    );
+
+    expect(errors.map((error) => error.message)).toEqual([
+      'Unknown property "sends". "sends" is valid on domain, service, agent and 1 more resources, but not on event resources.',
+    ]);
+  });
+
   it('caps the list of other resource types in the hint', () => {
     const errors = validateUnknownFieldsForFile(createParsedFile('user', { id: 'jane', name: 'Jane', summary: 'Engineer' }));
 

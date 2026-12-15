@@ -12,6 +12,7 @@ import {
   buildArchitectureDecisionsSection,
 } from './shared';
 import { isVisualiserEnabled, isChangelogEnabled } from '@utils/feature';
+import { pluralizeMessageType } from '@utils/collections/messages';
 import { iconFieldsForResource } from '@utils/icon';
 import { resolveSidebarPages, toCustomSidebarContext, type SidebarSpec } from '../custom-sidebar';
 
@@ -27,6 +28,9 @@ export type ContainerSectionKey =
   | 'diagrams'
   | 'writes'
   | 'reads'
+  | 'outbound-messages'
+  | 'inbound-messages'
+  | 'channels'
   | 'appears-in-flows'
   | 'decision-records'
   | 'owners'
@@ -47,6 +51,9 @@ export const DEFAULT_CONTAINER_SECTION_ORDER: ContainerSectionKey[] = [
   'diagrams',
   'writes',
   'reads',
+  'outbound-messages',
+  'inbound-messages',
+  'channels',
   'appears-in-flows',
   'owners',
   'code',
@@ -57,7 +64,8 @@ export const buildContainerSections = (
   container: CollectionEntry<'containers'>,
   owners: any[],
   context: ResourceGroupContext,
-  flowRefs: string[] = []
+  flowRefs: string[] = [],
+  containerChannels: CollectionEntry<'channels'>[] = []
 ): ContainerSections => {
   const servicesWritingToContainer = container.data.servicesThatWriteToContainer || [];
   const servicesReadingFromContainer = container.data.servicesThatReadFromContainer || [];
@@ -78,6 +86,12 @@ export const buildContainerSections = (
   ];
   const renderReads = allReads.length > 0 && shouldRenderSideBarSection(container, 'services');
   const renderFlows = flowRefs.length > 0 && shouldRenderSideBarSection(container, 'flows');
+
+  // Messages the container sends and receives itself (e.g. change data capture, a sink connector), hydrated to messages
+  const sendsMessages = (container.data.sends || []) as any[];
+  const receivesMessages = (container.data.receives || []) as any[];
+  const renderMessages = shouldRenderSideBarSection(container, 'messages');
+  const toMessageRef = (message: any) => `${pluralizeMessageType(message)}:${message.data.id}:${message.data.version}`;
 
   const renderVisualiser = isVisualiserEnabled();
 
@@ -152,6 +166,23 @@ export const buildContainerSections = (
           pages: allReads,
         }
       : null,
+    'outbound-messages':
+      sendsMessages.length > 0 && renderMessages
+        ? { type: 'group', title: 'Outbound Messages', icon: 'Mail', pages: sendsMessages.map(toMessageRef) }
+        : null,
+    'inbound-messages':
+      receivesMessages.length > 0 && renderMessages
+        ? { type: 'group', title: 'Inbound Messages', icon: 'Mail', pages: receivesMessages.map(toMessageRef) }
+        : null,
+    channels:
+      containerChannels.length > 0
+        ? {
+            type: 'group',
+            title: 'Channels',
+            icon: 'ArrowRightLeft',
+            pages: containerChannels.map((channel) => `channel:${channel.data.id}:${channel.data.version}`),
+          }
+        : null,
     'appears-in-flows': renderFlows
       ? {
           type: 'group',
@@ -173,6 +204,8 @@ export const buildContainerSections = (
 export type BuildContainerNodeOptions = {
   /** A parsed `sidebar.json` for this container. When present it replaces the generated sidebar. */
   sidebar?: SidebarSpec;
+  /** The channels the container sends messages to and receives them from */
+  channels?: CollectionEntry<'channels'>[];
 };
 
 export const buildContainerNode = (
@@ -182,7 +215,7 @@ export const buildContainerNode = (
   flowRefs: string[] = [],
   options: BuildContainerNodeOptions = {}
 ): NavNode => {
-  const sections = buildContainerSections(container, owners, context, flowRefs);
+  const sections = buildContainerSections(container, owners, context, flowRefs, options.channels);
 
   const pages = resolveSidebarPages(sections, DEFAULT_CONTAINER_SECTION_ORDER, {
     sidebar: options.sidebar,
