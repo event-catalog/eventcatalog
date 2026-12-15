@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { getNestedSideBarData, type NavigationData, type NavNode } from '../state';
 import { buildContactSection } from '../builders/shared';
-import type { CollectionKey } from 'astro:content';
+import { buildSidebarSnapshot } from '@components/SideNav/NestedSideBar/utils';
+import type { CollectionEntry, CollectionKey } from 'astro:content';
 import utils from '@eventcatalog/sdk';
 import path from 'path';
 import fs from 'fs';
@@ -14,6 +15,7 @@ const mockSystems: any[] = [];
 const mockResourceDocs: any[] = [];
 const mockResourceDocCategories: any[] = [];
 const mockAgents: any[] = [];
+const mockServices: CollectionEntry<'services'>[] = [];
 const mockEvents: any[] = [];
 const mockSchemas: any[] = [];
 const mockUbiquitousLanguages: any[] = [];
@@ -67,7 +69,7 @@ vi.mock('astro:content', async (importOriginal) => {
         case 'services':
           const { getServices } = utils(CATALOG_FOLDER);
           const services = (await getServices()) ?? [];
-          return Promise.resolve(services.map((service) => toAstroCollection(service, 'services')));
+          return Promise.resolve([...services.map((service) => toAstroCollection(service, 'services')), ...mockServices]);
         case 'agents':
           return Promise.resolve(mockAgents.map((agent) => toAstroCollection(agent, 'agents')));
         case 'entities':
@@ -213,6 +215,7 @@ describe('getNestedSideBarData', () => {
     mockResourceDocs.length = 0;
     mockResourceDocCategories.length = 0;
     mockAgents.length = 0;
+    mockServices.length = 0;
     mockEvents.length = 0;
     mockSchemas.length = 0;
     mockUbiquitousLanguages.length = 0;
@@ -2229,6 +2232,59 @@ describe('getNestedSideBarData', () => {
   });
 
   describe('service navigation items', () => {
+    it('shows the selected service version’s inbound and outbound messages', async () => {
+      const { writeEvent } = utils(CATALOG_FOLDER);
+      for (const id of ['OrderPlaced', 'OrderAccepted', 'OrderPaid', 'OrderShipped']) {
+        await writeEvent({ id, name: id, version: '1.0.0', markdown: id });
+      }
+
+      const id = 'ShippingService';
+      const olderKey = `service:${id}:1.0.0`;
+      const currentKey = `service:${id}:2.0.0`;
+      mockServices.push(
+        {
+          ...toAstroCollection(
+            {
+              id,
+              name: 'Shipping Service',
+              version: '2.0.0',
+              receives: [{ id: 'OrderPaid', version: '1.0.0' }],
+              sends: [{ id: 'OrderShipped', version: '1.0.0' }],
+            },
+            'services'
+          ),
+          filePath: 'services/ShippingService/index.mdx',
+        },
+        {
+          ...toAstroCollection(
+            {
+              id,
+              name: 'Shipping Service Legacy',
+              version: '1.0.0',
+              receives: [{ id: 'OrderPlaced', version: '1.0.0' }],
+              sends: [{ id: 'OrderAccepted', version: '1.0.0' }],
+            },
+            'services'
+          ),
+          filePath: 'services/ShippingService/versioned/1.0.0/index.mdx',
+        }
+      );
+
+      const data = await getNestedSideBarData();
+      for (const { version, key, inbound, outbound } of [
+        { version: '1.0.0', key: olderKey, inbound: 'OrderPlaced', outbound: 'OrderAccepted' },
+        { version: '2.0.0', key: currentKey, inbound: 'OrderPaid', outbound: 'OrderShipped' },
+        { version: 'latest', key: currentKey, inbound: 'OrderPaid', outbound: 'OrderShipped' },
+      ]) {
+        const { stack } = buildSidebarSnapshot(data, `/docs/services/${id}/${version}`);
+        const level = stack.at(-1)!;
+        expect(level.key).toBe(key);
+        expect(getChildNodeByTitle('Inbound Messages', level.entries).pages).toEqual([`event:${inbound}:1.0.0`]);
+        expect(getChildNodeByTitle('Outbound Messages', level.entries).pages).toEqual([`event:${outbound}:1.0.0`]);
+      }
+      expect(getNavigationConfigurationByKey('list:services', data).pages).toEqual([currentKey]);
+    });
+
     it('users can reference the latest version of a resource without passing in the version', async () => {
       const { writeService } = utils(CATALOG_FOLDER);
       await writeService({

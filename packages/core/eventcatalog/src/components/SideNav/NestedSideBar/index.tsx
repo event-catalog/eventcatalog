@@ -24,6 +24,7 @@ import {
   buildNodeLookup,
   canCollapseGroup,
   findNodeKeyByUrl,
+  withSnapshotNodes,
   getBadgeClasses,
   isResourceRef,
   getResourcePageHref,
@@ -90,7 +91,10 @@ export default function NestedSideBar({ snapshot }: NestedSideBarProps) {
   // Drill-down, restoring state and favorites need the whole catalog; until it loads the
   // snapshot only shows this page's level
   const hasFullData = storeData !== null;
-  const data = storeData ?? snapshot?.data ?? null;
+  const data = useMemo(
+    () => (storeData ? withSnapshotNodes(storeData, snapshot) : (snapshot?.data ?? null)),
+    [storeData, snapshot]
+  );
 
   // Guard against undefined data (e.g., during hydration)
   // Use useMemo to ensure stable references for roots and nodes
