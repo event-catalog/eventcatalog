@@ -23,7 +23,7 @@ let memoryCache: Record<string, Proposal[]> = {};
 export const getProposals = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Proposal[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     return memoryCache[cacheKey];
   }
 

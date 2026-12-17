@@ -20,7 +20,7 @@ export const getEvents = async ({ getAllVersions = true, hydrateServices = true 
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
 
   // Check cache
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getEvents');
     return memoryCache[cacheKey];
   }

@@ -18,7 +18,7 @@ let memoryCache: Record<string, Agent[]> = {};
 export const getAgents = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Agent[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     return memoryCache[cacheKey];
   }
 

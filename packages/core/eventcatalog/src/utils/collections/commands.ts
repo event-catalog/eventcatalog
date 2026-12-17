@@ -20,7 +20,7 @@ export const getCommands = async ({ getAllVersions = true, hydrateServices = tru
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
 
   // Check cache
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getCommands');
     return memoryCache[cacheKey];
   }

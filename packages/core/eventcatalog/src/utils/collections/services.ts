@@ -28,7 +28,7 @@ export const getServices = async ({ getAllVersions = true, returnBody = false }:
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
 
   // Check if we have cached services
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getServices');
     return memoryCache[cacheKey];
   }

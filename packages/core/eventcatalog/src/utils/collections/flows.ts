@@ -19,7 +19,7 @@ export const getFlows = async ({ getAllVersions = true }: Props = {}): Promise<F
   // console.time('✅ New getFlows');
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getFlows');
     return memoryCache[cacheKey];
   }

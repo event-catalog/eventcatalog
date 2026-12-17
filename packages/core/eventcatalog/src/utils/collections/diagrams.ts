@@ -15,7 +15,7 @@ let memoryCache: Record<string, Diagram[]> = {};
 export const getDiagrams = async ({ getAllVersions = true }: Props = {}): Promise<Diagram[]> => {
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     return memoryCache[cacheKey];
   }
 

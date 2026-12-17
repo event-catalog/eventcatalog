@@ -3,7 +3,7 @@ import { getCommands } from '@utils/collections/commands';
 import { getAgents } from '@utils/collections/agents';
 import { createAdrStatusBadge, getAdrs } from '@utils/collections/adrs';
 import { createProposalStatusBadge, getProposals } from '@utils/collections/proposals';
-import { getDomains, getDomainsForAgent, getDomainsForService } from '@utils/collections/domains';
+import { getDomains, indexDomainsByMember } from '@utils/collections/domains';
 import { getEvents } from '@utils/collections/events';
 import { getServices } from '@utils/collections/services';
 import { getQueries } from '@utils/collections/queries';
@@ -327,24 +327,9 @@ const isAgentLike = type === 'agents';
 const isServiceLike = type === 'services' || type === 'external-systems';
 const isServiceOrAgentLike = isServiceLike || isAgentLike;
 
-// For services, external systems, and agents, enrich with domain information
-const enrichedData = isServiceOrAgentLike
-  ? await Promise.all(
-      data.map(async (resource: any) => {
-        const resourceDomains = isAgentLike ? await getDomainsForAgent(resource) : await getDomainsForService(resource);
-        return {
-          ...resource,
-          enrichedDomains: resourceDomains.map((d: any) => ({
-            id: d.data.id,
-            name: d.data.name,
-            version: d.data.version,
-          })),
-        };
-      })
-    )
-  : data;
+const domainsByMember = isServiceOrAgentLike ? indexDomainsByMember(domains, isAgentLike ? 'agents' : 'services') : undefined;
 
-const tableData = enrichedData.map((d: any) => ({
+const tableData = data.map((d: any) => ({
   collection: d.collection,
   owners: (d.data?.owners || []).map(mapOwner).filter(Boolean),
   hasOwners: (d.data?.owners || []).length > 0,
@@ -353,7 +338,7 @@ const tableData = enrichedData.map((d: any) => ({
   isSubdomain: type === 'domains' ? allSubdomainIds.has(d.data.id) : false,
   parentDomains: type === 'domains' ? parentDomainsBySubdomainId.get(d.data.id) || [] : undefined,
   // Service-specific properties
-  domains: isServiceOrAgentLike ? d.enrichedDomains : undefined,
+  domains: domainsByMember ? (domainsByMember.get(d.data.id) ?? []) : undefined,
   hasSpecifications: isServiceLike ? hasSpecifications(d) : false,
   hasRepository: isServiceOrAgentLike ? !!d.data?.repository?.url : false,
   hasDataDependencies: isServiceOrAgentLike ? (d.data?.writesTo || []).length > 0 || (d.data?.readsFrom || []).length > 0 : false,

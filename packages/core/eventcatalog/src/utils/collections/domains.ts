@@ -32,7 +32,7 @@ export const getDomains = async ({
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${includeServicesInSubdomains ? 'true' : 'false'}-${enrichServices ? 'enriched' : 'simple'}`;
 
   // Check cache
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getDomains');
     return memoryCache[cacheKey];
   }
@@ -519,6 +519,21 @@ export const getTermsDefinedInSeveralDomains = (glossary: OrganizationGlossaryDo
 /** A term's definition on one line, for the text files we generate for LLMs */
 export const getTermSummary = (term: UbiquitousLanguageTerm) =>
   (term.summary || term.description || '').replace(/\s+/g, ' ').trim();
+
+// Discover lists multiple versions of a resource. Match by ID and count each domain once, in catalog order.
+export const indexDomainsByMember = (domains: Domain[], collection: 'services' | 'agents') => {
+  const index = new Map<string, { id: string; name: string; version: string }[]>();
+  for (const { data } of domains) {
+    const members = (data[collection] ?? []) as unknown as (Service | Agent)[];
+    const summary = { id: data.id, name: data.name, version: data.version };
+    for (const id of new Set(members.map((member) => member.data.id))) {
+      const matches = index.get(id);
+      if (matches) matches.push(summary);
+      else index.set(id, [summary]);
+    }
+  }
+  return index;
+};
 
 export const getDomainsForService = async (service: Service): Promise<Domain[]> => {
   const domains = await getDomains({ getAllVersions: false });
