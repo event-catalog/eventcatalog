@@ -1,5 +1,16 @@
 # @eventcatalog/core
 
+## 5.24.2
+
+### Patch Changes
+
+- 4863398: fix(core): draw Mermaid and PlantUML diagrams on every page that renders markdown
+
+  Diagrams in guides, runbooks and other resource docs, teams, users, changelogs and examples stayed on "Loading graph...". They are now drawn on every page, and a Mermaid diagram that can't be drawn shows the error instead of loading forever.
+
+- 1e7805c: Speed up catalog rendering by caching empty collections, indexing domain membership on Discover pages, and removing unused visualiser navigation work.
+- 8ef3886: Share collection loads and message indexes across concurrent renders, and avoid loading full resource details for navigation counts and unrelated Discover tables.
+
 ## 5.24.1
 
 ### Patch Changes
