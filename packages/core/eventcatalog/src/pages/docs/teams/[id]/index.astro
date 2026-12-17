@@ -5,6 +5,7 @@ import { render } from 'astro:content';
 import { Github } from 'lucide-react';
 import { buildUrl } from '@utils/url-builder';
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import OnThisPage from '@components/OnThisPage.astro';
 import DocsBreadcrumb from '@components/DocsBreadcrumb.astro';
 import { Page } from './_index.data';
@@ -79,6 +80,7 @@ const sourceTitle = sourceLabel ? `Synced from ${sourceLabel}` : undefined;
       </aside>
     </div>
   </main>
+  <DiagramRenderer />
 </VerticalSideBarLayout>
 
 <style>

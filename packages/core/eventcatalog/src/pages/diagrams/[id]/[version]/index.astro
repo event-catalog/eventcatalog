@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import { ClientRouter } from 'astro:transitions';
 import VisualiserLayout from '@layouts/VisualiserLayout.astro';
 import components from '@components/MDX/components';
-import config from '@config';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import { buildUrl } from '@utils/url-builder';
 import { GitCompare, X, AlignLeft, HistoryIcon } from 'lucide-react';
 import CopyAsMarkdown from '@components/CopyAsMarkdown';
@@ -217,15 +217,14 @@ const chatQuery = `Tell me about the "${props.data.name}" diagram (version ${pro
   }
 </style>
 
-<script is:inline define:vars={{ config, baseUrl: import.meta.env.BASE_URL }}>
+<DiagramRenderer />
+
+<script is:inline define:vars={{ baseUrl: import.meta.env.BASE_URL }}>
   window.eventcatalog = window.eventcatalog || {};
-  window.eventcatalog.mermaid = config?.mermaid;
   window.eventcatalog.baseUrl = baseUrl;
 </script>
 
 <script>
-  import { destroyZoomInstances, renderMermaidWithZoom } from '@utils/mermaid-zoom';
-
   function initDiagramPage() {
     // Compare modal
     const compareBtn = document.getElementById('compare-btn') as HTMLButtonElement;
@@ -283,13 +282,6 @@ const chatQuery = `Tell me about the "${props.data.name}" diagram (version ${pro
         if (compareModal && !compareModal.classList.contains('hidden')) closeCompareModal();
       }
     };
-
-    // Render Mermaid diagrams with zoom
-    destroyZoomInstances();
-    const graphs = document.getElementsByClassName('mermaid');
-    if (graphs.length > 0) {
-      renderMermaidWithZoom(graphs, window.eventcatalog?.mermaid);
-    }
   }
 
   // Run immediately and on page transitions
@@ -388,19 +380,4 @@ const chatQuery = `Tell me about the "${props.data.name}" diagram (version ${pro
 
   setupDiagramTocObserver();
   document.addEventListener('astro:page-load', setupDiagramTocObserver);
-</script>
-
-<script>
-  import { renderPlantUMLWithZoom } from '@utils/mermaid-zoom';
-
-  function initPlantUML() {
-    const blocks = document.getElementsByClassName('plantuml');
-    if (blocks.length > 0) {
-      renderPlantUMLWithZoom(blocks);
-    }
-  }
-
-  // Run on initial load and page transitions
-  initPlantUML();
-  document.addEventListener('astro:page-load', initPlantUML);
 </script>
