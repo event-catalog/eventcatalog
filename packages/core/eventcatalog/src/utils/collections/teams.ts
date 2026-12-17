@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import type { CollectionTypes } from '@types';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
@@ -6,17 +7,13 @@ import { getProposals } from './proposals';
 import { isArchivedVersion } from './util';
 
 export type Team = CollectionEntry<'teams'>;
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
-// Cache for build time
-let memoryCache: Team[] = [];
+const cached = createCollectionCache<Team[]>();
 
-export const getTeams = async (): Promise<Team[]> => {
-  // console.time('✅ New getTeams');
-  if (memoryCache.length > 0 && CACHE_ENABLED) {
-    // console.timeEnd('✅ New getTeams');
-    return memoryCache;
-  }
+export const getTeams = (): Promise<Team[]> => {
+  return cached('all', loadTeams);
+};
 
+async function loadTeams(): Promise<Team[]> {
   // 1. Fetch all collections in parallel
   const [allTeams, allAgents, allDomains, allSystems, allServices, allEvents, allCommands, allQueries, allAdrs, allProposals] =
     await Promise.all([
@@ -98,11 +95,8 @@ export const getTeams = async (): Promise<Team[]> => {
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache = processedTeams;
-  // console.timeEnd('✅ New getTeams');
-
   return processedTeams;
-};
+}
 
 /** The ids of a team's members that are in the catalog (members can name users that don't exist). */
 export const getTeamMemberIds = (team: Team, userIds: ReadonlySet<string>): string[] =>

@@ -1,19 +1,17 @@
 ---
+import { getCollection } from 'astro:content';
+import { discoverKinds, getNavigationSummary } from '@utils/collections/navigation-summary';
 import { getCommands } from '@utils/collections/commands';
 import { getAgents } from '@utils/collections/agents';
 import { createAdrStatusBadge, getAdrs } from '@utils/collections/adrs';
-import { createProposalStatusBadge, getProposals } from '@utils/collections/proposals';
+import { createProposalStatusBadge } from '@utils/collections/proposals';
 import { getDomains, indexDomainsByMember } from '@utils/collections/domains';
 import { getEvents } from '@utils/collections/events';
 import { getServices } from '@utils/collections/services';
 import { getQueries } from '@utils/collections/queries';
 import { getContainers } from '@utils/collections/containers';
 import { getDataProducts } from '@utils/collections/data-products';
-import { getFlows } from '@utils/collections/flows';
-import { getUsers } from '@utils/collections/users';
-import { getTeams } from '@utils/collections/teams';
 import { getChannels } from '@utils/collections/channels';
-import { getSystems } from '@utils/collections/systems';
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
 import {
   DiscoverTable,
@@ -33,21 +31,14 @@ const pageData = await Page.getData(Astro);
 if (!pageData) return Astro.rewrite('/404');
 const { type, data } = pageData;
 
-const events = await getEvents();
-const queries = await getQueries();
-const commands = await getCommands();
-const agents = await getAgents();
-const adrs = await getAdrs();
-const proposals = await getProposals();
-const services = await getServices();
-const domains = await getDomains({ getAllVersions: false });
-const systems = await getSystems({ getAllVersions: false });
-const containers = await getContainers();
-const dataProducts = await getDataProducts();
-const flows = await getFlows();
-const channels = await getChannels();
-const users = await getUsers();
-const teams = await getTeams();
+const [{ counts }, domains, agents, services, users, teams] = await Promise.all([
+  getNavigationSummary(),
+  getDomains({ getAllVersions: false }),
+  getAgents(),
+  getServices(),
+  getCollection('users'),
+  getCollection('teams'),
+]);
 
 // Create lookup maps for users and teams
 const userMap = new Map(users.map((u) => [u.data.id, u]));
@@ -195,24 +186,8 @@ const typeConfig: Record<
 };
 
 const currentTypeConfig = typeConfig[type] || typeConfig.events;
-const internalServices = services.filter((service) => !service.data.externalSystem);
-const externalSystems = services.filter((service) => service.data.externalSystem);
-
-const collectionKinds = [
-  { id: 'domains', label: typeConfig.domains.label, count: domains.length },
-  { id: 'systems', label: typeConfig.systems.label, count: systems.length },
-  { id: 'services', label: typeConfig.services.label, count: internalServices.length },
-  { id: 'external-systems', label: typeConfig['external-systems'].label, count: externalSystems.length },
-  { id: 'agents', label: typeConfig.agents.label, count: agents.length },
-  { id: 'adrs', label: typeConfig.adrs.label, count: adrs.length },
-  { id: 'proposals', label: typeConfig.proposals.label, count: proposals.length },
-  { id: 'data-products', label: typeConfig['data-products'].label, count: dataProducts.length },
-  { id: 'containers', label: typeConfig.containers.label, count: containers.length },
-  { id: 'events', label: typeConfig.events.label, count: events.length },
-  { id: 'commands', label: typeConfig.commands.label, count: commands.length },
-  { id: 'queries', label: typeConfig.queries.label, count: queries.length },
-  { id: 'flows', label: typeConfig.flows.label, count: flows.length },
-]
+const collectionKinds = discoverKinds
+  .map((id) => ({ id, label: typeConfig[id].label, count: counts[id] }))
   .filter((kind) => kind.count > 0)
   .map((kind) => ({
     ...kind,
@@ -265,26 +240,32 @@ function hasSpecifications(service: any): boolean {
   return !!(specs.openapiPath || specs.asyncapiPath || specs.graphqlPath);
 }
 
-// Build lookup maps for all collections (for resolving data product inputs/outputs)
-const allCollections = [
-  ...agents.map((a) => ({ ...a, collection: 'agents' })),
-  ...adrs.map((adr) => ({ ...adr, collection: 'adrs' })),
-  ...services.map((s) => ({ ...s, collection: 'services' })),
-  ...containers.map((c) => ({ ...c, collection: 'containers' })),
-  ...channels.map((c) => ({ ...c, collection: 'channels' })),
-  ...events.map((e) => ({ ...e, collection: 'events' })),
-  ...commands.map((c) => ({ ...c, collection: 'commands' })),
-  ...queries.map((q) => ({ ...q, collection: 'queries' })),
-  ...dataProducts.map((dp) => ({ ...dp, collection: 'data-products' })),
-];
+// Preserve collection precedence for duplicate IDs, and skip unrelated loaders on pages without pointers.
+async function getPointerLookup() {
+  const [adrs, containers, channels, events, commands, queries, dataProducts] = await Promise.all([
+    getAdrs(),
+    getContainers(),
+    getChannels(),
+    getEvents(),
+    getCommands(),
+    getQueries(),
+    getDataProducts(),
+  ]);
+  const lookup = new Map<string, { collection: string; data: { id: string; name: string; version: string } }>();
+  for (const items of [agents, adrs, services, containers, channels, events, commands, queries, dataProducts]) {
+    for (const item of items) lookup.set(item.data.id, item);
+  }
+  return lookup;
+}
 
-// Create a map for quick lookup by id
-const collectionItemMap = new Map(allCollections.map((item) => [item.data.id, item]));
+const collectionItemMap = data.some((item: any) => item.data?.inputs?.length || item.data?.outputs?.length)
+  ? await getPointerLookup()
+  : undefined;
 
 // Helper to resolve a pointer to a collection item
 function resolvePointer(pointer: { id: string; version?: string }) {
   if (!pointer?.id) return null;
-  const item = collectionItemMap.get(pointer.id);
+  const item = collectionItemMap?.get(pointer.id);
   if (!item) return null;
   return {
     collection: item.collection,

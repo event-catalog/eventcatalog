@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, satisfies } from './util';
@@ -8,20 +9,14 @@ interface Props {
   getAllVersions?: boolean;
 }
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
+const cached = createCollectionCache<DataProduct[]>();
 
-// cache for build time
-let memoryCache: Record<string, DataProduct[]> = {};
-
-export const getDataProducts = async ({ getAllVersions = true }: Props = {}): Promise<DataProduct[]> => {
-  // console.time('✅ New getEntities');
+export const getDataProducts = ({ getAllVersions = true }: Props = {}): Promise<DataProduct[]> => {
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
+  return cached(cacheKey, () => loadDataProducts(getAllVersions));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getEntities');
-    return memoryCache[cacheKey];
-  }
-
+async function loadDataProducts(getAllVersions: boolean): Promise<DataProduct[]> {
   // 1. Fetch collections in parallel
   const [allDataProducts, allDomains] = await Promise.all([getCollection('data-products'), getCollection('domains')]);
 
@@ -62,10 +57,5 @@ export const getDataProducts = async ({ getAllVersions = true }: Props = {}): Pr
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  if (CACHE_ENABLED) {
-    memoryCache[cacheKey] = processedDataProducts;
-  }
-  // console.timeEnd('✅ New getDataProducts');
-
   return processedDataProducts as DataProduct[];
-};
+}

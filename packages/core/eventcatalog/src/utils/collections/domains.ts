@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import path from 'path';
@@ -5,8 +6,6 @@ import type { CollectionMessageTypes } from '@types';
 import type { Agent, Service } from './types';
 import { createVersionedMap, findInMap, processSpecifications, isArchivedVersion } from '@utils/collections/util';
 import { hydrateAgents, hydrateServices } from '@utils/collections/hydrate-services';
-
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 
 export type Domain = CollectionEntry<'domains'>;
 export type UbiquitousLanguage = CollectionEntry<'ubiquitousLanguages'>;
@@ -17,26 +16,24 @@ interface Props {
   enrichServices?: boolean;
 }
 
-// Simple in-memory cache variable
-let memoryCache: Record<string, Domain[]> = {};
+const cached = createCollectionCache<Domain[]>();
 
 // --- MAIN FUNCTION ---
 
-export const getDomains = async ({
+export const getDomains = ({
   getAllVersions = true,
   includeServicesInSubdomains = true,
   enrichServices = false,
 }: Props = {}): Promise<Domain[]> => {
-  // console.time('✅ New getDomains');
-
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${includeServicesInSubdomains ? 'true' : 'false'}-${enrichServices ? 'enriched' : 'simple'}`;
+  return cached(cacheKey, () => loadDomains(getAllVersions, includeServicesInSubdomains, enrichServices));
+};
 
-  // Check cache
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getDomains');
-    return memoryCache[cacheKey];
-  }
-
+async function loadDomains(
+  getAllVersions: boolean,
+  includeServicesInSubdomains: boolean,
+  enrichServices: boolean
+): Promise<Domain[]> {
   // 1. Fetch collections (always fetch messages to hydrate domain-level sends/receives)
   const [
     allDomains,
@@ -245,13 +242,8 @@ export const getDomains = async ({
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  // Cache result
-  memoryCache[cacheKey] = processedDomains;
-
-  // console.timeEnd('✅ New getDomains');
-
   return processedDomains;
-};
+}
 
 export const getMessagesForDomain = async (
   domain: Domain

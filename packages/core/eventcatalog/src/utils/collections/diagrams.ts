@@ -1,24 +1,22 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, isArchivedVersion } from '@utils/collections/util';
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type Diagram = CollectionEntry<'diagrams'>;
 
 interface Props {
   getAllVersions?: boolean;
 }
 
-// Cache for build time
-let memoryCache: Record<string, Diagram[]> = {};
+const cached = createCollectionCache<Diagram[]>();
 
-export const getDiagrams = async ({ getAllVersions = true }: Props = {}): Promise<Diagram[]> => {
+export const getDiagrams = ({ getAllVersions = true }: Props = {}): Promise<Diagram[]> => {
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
+  return cached(cacheKey, () => loadDiagrams(getAllVersions));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    return memoryCache[cacheKey];
-  }
-
+async function loadDiagrams(getAllVersions: boolean): Promise<Diagram[]> {
   const allDiagrams = await getCollection('diagrams');
 
   // Build optimized map for version lookups
@@ -51,7 +49,5 @@ export const getDiagrams = async ({ getAllVersions = true }: Props = {}): Promis
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedDiagrams;
-
   return processedDiagrams;
-};
+}

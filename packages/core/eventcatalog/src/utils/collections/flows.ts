@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, findInMap, getVersionedMap, uniqueResources, isArchivedVersion } from '@utils/collections/util';
@@ -5,25 +6,20 @@ import { getDomains } from './domains';
 import { getServices } from './services';
 import { getAgents } from './agents';
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type Flow = CollectionEntry<'flows'>;
 
 interface Props {
   getAllVersions?: boolean;
 }
 
-// Cache for build time
-let memoryCache: Record<string, Flow[]> = {};
+const cached = createCollectionCache<Flow[]>();
 
-export const getFlows = async ({ getAllVersions = true }: Props = {}): Promise<Flow[]> => {
-  // console.time('✅ New getFlows');
+export const getFlows = ({ getAllVersions = true }: Props = {}): Promise<Flow[]> => {
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
+  return cached(cacheKey, () => loadFlows(getAllVersions));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getFlows');
-    return memoryCache[cacheKey];
-  }
-
+async function loadFlows(getAllVersions: boolean): Promise<Flow[]> {
   // 1. Fetch collections in parallel
   const [allFlows, allEvents, allCommands, allQueries, allAgents, allContainers, allDataProducts] = await Promise.all([
     getCollection('flows'),
@@ -123,11 +119,8 @@ export const getFlows = async ({ getAllVersions = true }: Props = {}): Promise<F
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedFlows;
-  // console.timeEnd('✅ New getFlows');
-
   return processedFlows;
-};
+}
 
 export const getFlowsNotInAnyResource = async (): Promise<Flow[]> => {
   const [flows, domains, services, agents] = await Promise.all([

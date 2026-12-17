@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import type { CollectionMessageTypes, CollectionTypes } from '@types';
@@ -14,25 +15,19 @@ import { getChannels } from './channels';
 
 export type Service = CollectionEntry<'services'>;
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 interface Props {
   getAllVersions?: boolean;
   returnBody?: boolean;
 }
 
-// Simple in-memory cache
-let memoryCache: Record<string, Service[]> = {};
+const cached = createCollectionCache<Service[]>();
 
-export const getServices = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Service[]> => {
-  // console.time('✅ New getServices');
+export const getServices = ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Service[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
+  return cached(cacheKey, () => loadServices(getAllVersions, returnBody));
+};
 
-  // Check if we have cached services
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getServices');
-    return memoryCache[cacheKey];
-  }
-
+async function loadServices(getAllVersions: boolean, returnBody: boolean): Promise<Service[]> {
   // 1. Fetch all collections in parallel
   const [allServices, allEvents, allCommands, allQueries, allEntities, allContainers, allFlows] = await Promise.all([
     getCollection('services'),
@@ -119,11 +114,8 @@ export const getServices = async ({ getAllVersions = true, returnBody = false }:
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedServices;
-  // console.timeEnd('✅ New getServices');
-
   return processedServices;
-};
+}
 
 /** What sends or receives messages itself: a service, or a container (e.g. change data capture, a sink connector) */
 type SendsAndReceivesMessages = Service | CollectionEntry<'containers'>;

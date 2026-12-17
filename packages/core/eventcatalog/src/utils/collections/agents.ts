@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import type { CollectionMessageTypes } from '@types';
@@ -6,22 +7,19 @@ import { getChannels } from './channels';
 
 export type Agent = CollectionEntry<'agents'>;
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
-
 interface Props {
   getAllVersions?: boolean;
   returnBody?: boolean;
 }
 
-let memoryCache: Record<string, Agent[]> = {};
+const cached = createCollectionCache<Agent[]>();
 
-export const getAgents = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Agent[]> => {
+export const getAgents = ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Agent[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
+  return cached(cacheKey, () => loadAgents(getAllVersions, returnBody));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    return memoryCache[cacheKey];
-  }
-
+async function loadAgents(getAllVersions: boolean, returnBody: boolean): Promise<Agent[]> {
   const [allAgents, allEvents, allCommands, allQueries, allContainers, allFlows] = await Promise.all([
     getCollection('agents'),
     getCollection('events'),
@@ -93,10 +91,8 @@ export const getAgents = async ({ getAllVersions = true, returnBody = false }: P
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedAgents;
-
   return processedAgents;
-};
+}
 
 export const getProducersOfMessage = (agents: Agent[], message: CollectionEntry<'events' | 'commands' | 'queries'>) => {
   return agents.filter((agent) => {
