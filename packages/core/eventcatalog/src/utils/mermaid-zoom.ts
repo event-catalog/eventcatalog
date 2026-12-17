@@ -81,6 +81,8 @@ const CONTROLS_MIN_HEIGHT = 120;
 /** Pixels moved per pan button click / arrow key */
 const PAN_STEP = 60;
 
+/** Pixels the pointer moves on a link before it's a drag and not a click */
+const LINK_DRAG_THRESHOLD = 4;
 /** Zoom factor per zoom button click / keyboard press */
 const ZOOM_STEP = 1.2;
 
@@ -467,7 +469,8 @@ export function createPanZoom(
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if ((event.target as HTMLElement).closest('button')) return;
-    viewport.setPointerCapture(event.pointerId);
+    // A captured pointer's click goes to the viewport, so a link is only captured once it's dragged
+    if (!(event.target as Element).closest('a')) viewport.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
     if (pointers.size === 1) {
@@ -481,6 +484,15 @@ export function createPanZoom(
 
   const onPointerMove = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
+    // Released outside the viewport, before it was captured
+    if (event.buttons === 0) {
+      onPointerUp(event);
+      return;
+    }
+    if (dragStart && !viewport.hasPointerCapture(event.pointerId)) {
+      if (Math.hypot(event.clientX - dragStart.px, event.clientY - dragStart.py) < LINK_DRAG_THRESHOLD) return;
+      viewport.setPointerCapture(event.pointerId);
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
     if (pointers.size === 2 && pinchStart) {
@@ -513,6 +525,9 @@ export function createPanZoom(
     }
   };
 
+  // The browser's own link dragging would stop the diagram panning
+  const onDragStart = (event: DragEvent) => event.preventDefault();
+
   const onWheel = (event: WheelEvent) => {
     if (!wheelZoom) return;
     event.preventDefault();
@@ -533,6 +548,7 @@ export function createPanZoom(
   viewport.addEventListener('pointercancel', onPointerUp);
   viewport.addEventListener('wheel', onWheel, { passive: false });
   viewport.addEventListener('dblclick', onDoubleClick);
+  viewport.addEventListener('dragstart', onDragStart);
 
   return {
     fit,
@@ -547,6 +563,7 @@ export function createPanZoom(
       viewport.removeEventListener('pointercancel', onPointerUp);
       viewport.removeEventListener('wheel', onWheel);
       viewport.removeEventListener('dblclick', onDoubleClick);
+      viewport.removeEventListener('dragstart', onDragStart);
       pointers.clear();
     },
   };
@@ -996,6 +1013,19 @@ function recolorDarkWardleyMap(svg: SVGElement): void {
 }
 
 /**
+ * Participants are light boxes with dark names in dark mode. Actors, boundaries, controls, entities and databases have
+ * their name on the page below them instead of in a box, so it needs the page's text colour to be readable.
+ */
+function recolorDarkSequenceNames(svg: SVGElement): void {
+  const text = getThemeColor('--ec-page-text', '#ededed');
+  svg
+    .querySelectorAll<SVGElement>(
+      ['text.actor-man', 'g.actor-top ~ text.actor', 'g.actor-bottom ~ text.actor'].map((name) => `${name} tspan`).join(', ')
+    )
+    .forEach((name) => (name.style.fill = text));
+}
+
+/**
  * Replaces a diagram's "Loading graph..." message with why it couldn't be drawn
  */
 function showMermaidError(graph: Element, error: unknown): void {
@@ -1097,7 +1127,10 @@ export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, m
     if (renderingAborted || generation !== mermaidRenderGeneration) return;
 
     const content = graph.getAttribute('data-content');
-    if (!content) continue;
+    if (!content?.trim()) {
+      showMermaidError(graph, 'This Mermaid block is empty');
+      continue;
+    }
 
     const id = 'mermaid-' + Math.round(Math.random() * 100000);
 
@@ -1119,6 +1152,9 @@ export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, m
       const svgElement = container.querySelector('svg');
       if (svgElement && isDarkMode && result.diagramType === 'wardley') {
         recolorDarkWardleyMap(svgElement);
+      }
+      if (svgElement && isDarkMode && result.diagramType === 'sequence') {
+        recolorDarkSequenceNames(svgElement);
       }
       if (svgElement) {
         await initMermaidZoom(svgElement as SVGElement, container, id, {

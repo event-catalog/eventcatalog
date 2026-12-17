@@ -216,6 +216,7 @@ const diagramId = props.data.id;
       const CONTROLS_MIN_HEIGHT = 120;
       const PAN_STEP = 60;
       const ZOOM_STEP = 1.2;
+      const LINK_DRAG_THRESHOLD = 4;
       const TRANSITION_MS = 150;
       const FIT_PADDING = 16;
       const STYLE_ID = 'ec-diagram-styles';
@@ -543,7 +544,8 @@ button.ec-diagram-btn svg {
         const onPointerDown = (event) => {
           if (event.pointerType === 'mouse' && event.button !== 0) return;
           if (event.target.closest('button')) return;
-          viewport.setPointerCapture(event.pointerId);
+          // A captured pointer's click goes to the viewport, so a link is only captured once it's dragged
+          if (!event.target.closest('a')) viewport.setPointerCapture(event.pointerId);
           pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
           if (pointers.size === 1) {
@@ -557,6 +559,15 @@ button.ec-diagram-btn svg {
 
         const onPointerMove = (event) => {
           if (!pointers.has(event.pointerId)) return;
+          // Released outside the viewport, before it was captured
+          if (event.buttons === 0) {
+            onPointerUp(event);
+            return;
+          }
+          if (dragStart && !viewport.hasPointerCapture(event.pointerId)) {
+            if (Math.hypot(event.clientX - dragStart.px, event.clientY - dragStart.py) < LINK_DRAG_THRESHOLD) return;
+            viewport.setPointerCapture(event.pointerId);
+          }
           pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
           if (pointers.size === 2 && pinchStart) {
@@ -587,6 +598,9 @@ button.ec-diagram-btn svg {
           }
         };
 
+        // The browser's own link dragging would stop the diagram panning
+        const onDragStart = (event) => event.preventDefault();
+
         const onWheel = (event) => {
           if (!wheelZoom) return;
           event.preventDefault();
@@ -607,6 +621,7 @@ button.ec-diagram-btn svg {
         viewport.addEventListener('pointercancel', onPointerUp);
         viewport.addEventListener('wheel', onWheel, { passive: false });
         viewport.addEventListener('dblclick', onDoubleClick);
+        viewport.addEventListener('dragstart', onDragStart);
 
         return {
           fit,
@@ -621,6 +636,7 @@ button.ec-diagram-btn svg {
             viewport.removeEventListener('pointercancel', onPointerUp);
             viewport.removeEventListener('wheel', onWheel);
             viewport.removeEventListener('dblclick', onDoubleClick);
+            viewport.removeEventListener('dragstart', onDragStart);
             pointers.clear();
           },
         };
@@ -905,11 +921,30 @@ button.ec-diagram-btn svg {
         resizeObserver.observe(container);
       }
 
+      // Replaces a diagram's "Loading graph..." message with why it couldn't be drawn
+      function showMermaidError(graph, error) {
+        const title = document.createElement('p');
+        title.textContent = 'Unable to render this Mermaid diagram';
+
+        const details = document.createElement('pre');
+        details.style.cssText = 'overflow: auto; white-space: pre-wrap; font-size: 12px; margin-top: 8px;';
+        details.textContent = error instanceof Error ? error.message : String(error);
+
+        graph.replaceChildren(title, details);
+      }
+
       async function renderMermaid() {
         const graphs = document.getElementsByClassName('mermaid');
         if (graphs.length === 0) return;
 
-        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.esm.min.mjs');
+        let mermaid;
+        try {
+          ({ default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.esm.min.mjs'));
+        } catch (e) {
+          console.error('Failed to load mermaid:', e);
+          Array.from(graphs).forEach((graph) => showMermaidError(graph, e));
+          return;
+        }
         const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
 
         const iconPacks = window.eventcatalog?.mermaid?.iconPacks || [];
@@ -937,13 +972,18 @@ button.ec-diagram-btn svg {
         mermaid.initialize({
           maxTextSize: window.eventcatalog?.mermaid?.maxTextSize || 100000,
           startOnLoad: false,
+          // Errors are shown in the diagram's own block, not drawn at the bottom of the page
+          suppressErrorRendering: true,
           theme: isDarkMode ? 'dark' : 'default',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         });
 
         for (const graph of graphs) {
           const content = graph.getAttribute('data-content');
-          if (!content) continue;
+          if (!content?.trim()) {
+            showMermaidError(graph, 'This Mermaid block is empty');
+            continue;
+          }
           const id = 'mermaid-' + Math.round(Math.random() * 100000);
           try {
             const result = await mermaid.render(id, content);
@@ -967,6 +1007,7 @@ button.ec-diagram-btn svg {
             }
           } catch (e) {
             console.error('Mermaid render error:', e);
+            showMermaidError(graph, e);
           }
         }
       }
