@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { createVersionedMap, findInMap, versionMatches, isArchivedVersion } from '@utils/collections/util';
 export {
@@ -9,8 +10,6 @@ export {
   type ProposalStatus,
 } from './proposal-constants';
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
-
 export type Proposal = CollectionEntry<'proposals'>;
 
 interface Props {
@@ -18,15 +17,14 @@ interface Props {
   returnBody?: boolean;
 }
 
-let memoryCache: Record<string, Proposal[]> = {};
+const cached = createCollectionCache<Proposal[]>();
 
-export const getProposals = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Proposal[]> => {
+export const getProposals = ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Proposal[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
+  return cached(cacheKey, () => loadProposals(getAllVersions, returnBody));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    return memoryCache[cacheKey];
-  }
-
+async function loadProposals(getAllVersions: boolean, returnBody: boolean): Promise<Proposal[]> {
   const allProposals = await getCollection('proposals');
   const proposalMap = createVersionedMap(allProposals);
 
@@ -53,10 +51,8 @@ export const getProposals = async ({ getAllVersions = true, returnBody = false }
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedProposals;
-
   return processedProposals;
-};
+}
 
 export const getProposalNodeKey = (proposal: Proposal) => `proposal:${proposal.data.id}:${proposal.data.version}`;
 

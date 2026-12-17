@@ -1,10 +1,10 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { hydrateServices } from '@utils/collections/hydrate-services';
 import { createVersionedMap, findInMap, isArchivedVersion } from './util';
 import { getRelationshipEdge } from '@utils/node-graphs/utils/utils';
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 export type System = CollectionEntry<'systems'>;
 
 interface Props {
@@ -12,16 +12,14 @@ interface Props {
   enrichServices?: boolean;
 }
 
-// cache for build time
-let memoryCache: Record<string, System[]> = {};
+const cached = createCollectionCache<System[]>();
 
-export const getSystems = async ({ getAllVersions = true, enrichServices = false }: Props = {}): Promise<System[]> => {
+export const getSystems = ({ getAllVersions = true, enrichServices = false }: Props = {}): Promise<System[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${enrichServices ? 'enriched' : 'simple'}`;
+  return cached(cacheKey, () => loadSystems(getAllVersions, enrichServices));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    return memoryCache[cacheKey];
-  }
-
+async function loadSystems(getAllVersions: boolean, enrichServices: boolean): Promise<System[]> {
   const [allSystems, allServices, allFlows, allEntities, allContainers, allEvents, allCommands, allQueries] = await Promise.all([
     getCollection('systems'),
     getCollection('services'),
@@ -117,7 +115,5 @@ export const getSystems = async ({ getAllVersions = true, enrichServices = false
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedSystems;
-
   return processedSystems;
-};
+}

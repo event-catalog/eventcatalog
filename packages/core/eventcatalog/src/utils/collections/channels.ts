@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import {
@@ -10,8 +11,6 @@ import {
   isArchivedVersion,
 } from './util';
 import type { CollectionMessageTypes } from '@types';
-
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
 
 type Channel = CollectionEntry<'channels'>;
 
@@ -32,18 +31,14 @@ type DeadLetterDetails = {
 };
 export type ChannelWithDetails = Channel & { data: DeadLetterDetails };
 
-// cache for build time
-let memoryCache: Record<string, ChannelWithDetails[]> = {};
+const cached = createCollectionCache<ChannelWithDetails[]>();
 
-export const getChannels = async ({ getAllVersions = true }: Props = {}): Promise<ChannelWithDetails[]> => {
-  // console.time('✅ New getChannels');
+export const getChannels = ({ getAllVersions = true }: Props = {}): Promise<ChannelWithDetails[]> => {
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
+  return cached(cacheKey, () => loadChannels(getAllVersions));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getChannels');
-    return memoryCache[cacheKey];
-  }
-
+async function loadChannels(getAllVersions: boolean): Promise<ChannelWithDetails[]> {
   // 1. Fetch collections in parallel
   const [allChannels, allEvents, allCommands, allQueries] = await Promise.all([
     getCollection('channels'),
@@ -147,11 +142,8 @@ export const getChannels = async ({ getAllVersions = true }: Props = {}): Promis
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedChannels;
-  // console.timeEnd('✅ New getChannels');
-
   return processedChannels;
-};
+}
 
 const channelKey = (channel: Channel) => `${channel.data.id}:${channel.data.version}`;
 const summarise = (channel: Channel): ChannelSummary => ({

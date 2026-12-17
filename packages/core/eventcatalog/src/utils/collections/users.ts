@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import type { CollectionTypes } from '@types';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
@@ -7,18 +8,13 @@ import { isArchivedVersion } from './util';
 
 export type User = CollectionEntry<'users'>;
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
-// Simple in-memory cache
-let memoryCache: User[] = [];
+const cached = createCollectionCache<User[]>();
 
-export const getUsers = async (): Promise<User[]> => {
-  // console.time('✅ New getUsers');
+export const getUsers = (): Promise<User[]> => {
+  return cached('all', loadUsers);
+};
 
-  if (memoryCache.length > 0 && CACHE_ENABLED) {
-    // console.timeEnd('✅ New getUsers');
-    return memoryCache;
-  }
-
+async function loadUsers(): Promise<User[]> {
   // 1. Fetch all collections in parallel
   const [
     allUsers,
@@ -137,8 +133,5 @@ export const getUsers = async (): Promise<User[]> => {
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache = mappedUsers;
-  // console.timeEnd('✅ New getUsers');
-
   return mappedUsers;
-};
+}

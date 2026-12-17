@@ -2,7 +2,8 @@
 import { getCommands } from '@utils/collections/commands';
 import { getEvents } from '@utils/collections/events';
 import { getQueries } from './queries';
-import type { CollectionEntry } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { createCollectionCache } from './collection-cache';
 import { satisfies } from './util';
 export { getCommands } from '@utils/collections/commands';
 export { getEvents } from '@utils/collections/events';
@@ -116,6 +117,30 @@ interface IndexEntry {
 export interface ProducerConsumerIndex {
   producers: Map<string, IndexEntry[]>;
   consumers: Map<string, IndexEntry[]>;
+}
+
+const cachedIndexes = createCollectionCache<{
+  pcIndex: ProducerConsumerIndex;
+  channelById: Map<string, CollectionEntry<'channels'>[]>;
+}>();
+
+export function getMessageIndexes() {
+  return cachedIndexes('messages', async () => {
+    const [agents, services, dataProducts, containers, channels] = await Promise.all([
+      getCollection('agents'),
+      getCollection('services'),
+      getCollection('data-products'),
+      getCollection('containers'),
+      getCollection('channels'),
+    ]);
+    const channelById = new Map<string, typeof channels>();
+    for (const channel of channels) {
+      const versions = channelById.get(channel.data.id);
+      if (versions) versions.push(channel);
+      else channelById.set(channel.data.id, [channel]);
+    }
+    return { pcIndex: buildProducerConsumerIndex(agents, services, dataProducts, containers), channelById };
+  });
 }
 
 /**

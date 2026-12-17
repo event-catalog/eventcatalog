@@ -1,9 +1,8 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, isArchivedVersion } from './util';
-import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
-
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
+import { getMessageIndexes, lookupProducersAndConsumers } from './messages';
 
 type Query = CollectionEntry<'queries'>;
 
@@ -12,50 +11,23 @@ interface Props {
   hydrateServices?: boolean;
 }
 
-// Cache for build time
-let memoryCache: Record<string, Query[]> = {};
+const cached = createCollectionCache<Query[]>();
 
-export const getQueries = async ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Query[]> => {
-  // console.time('✅ New getQueries');
+export const getQueries = ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Query[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
+  return cached(cacheKey, () => loadQueries(getAllVersions, hydrateServices));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getQueries');
-    return memoryCache[cacheKey];
-  }
-
-  // 1. Fetch collections in parallel
-  const [allQueries, allAgents, allServices, allChannels, allDataProducts, allContainers] = await Promise.all([
-    getCollection('queries'),
-    getCollection('agents'),
-    getCollection('services'),
-    getCollection('channels'),
-    getCollection('data-products'),
-    getCollection('containers'),
-  ]);
-
-  // 2. Build optimized maps
+async function loadQueries(getAllVersions: boolean, hydrateServices: boolean): Promise<Query[]> {
+  const [allQueries, { pcIndex, channelById }] = await Promise.all([getCollection('queries'), getMessageIndexes()]);
   const queryMap = createVersionedMap(allQueries);
-  const pcIndex = buildProducerConsumerIndex(allAgents, allServices, allDataProducts, allContainers);
 
-  // Build channel lookup map: channelId → channel entries
-  const channelById = new Map<string, typeof allChannels>();
-  for (const ch of allChannels) {
-    let list = channelById.get(ch.data.id);
-    if (!list) {
-      list = [];
-      channelById.set(ch.data.id, list);
-    }
-    list.push(ch);
-  }
-
-  // 3. Filter queries
   const targetQueries = allQueries.filter((query) => {
     if (!getAllVersions && isArchivedVersion(query.filePath)) return false;
     return true;
   });
 
-  // 4. Enrich queries
+  // Enrich queries
   const processedQueries = await Promise.all(
     targetQueries.map(async (query) => {
       // Version info
@@ -93,8 +65,5 @@ export const getQueries = async ({ getAllVersions = true, hydrateServices = true
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedQueries;
-  // console.timeEnd('✅ New getQueries');
-
   return processedQueries;
-};
+}

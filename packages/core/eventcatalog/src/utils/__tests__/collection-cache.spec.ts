@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCollection } from 'astro:content';
 
-vi.mock('astro:content', () => ({ getCollection: vi.fn(async () => []) }));
+const getCollection = vi.hoisted(() => vi.fn(async (_key: string) => []));
+vi.mock('astro:content', () => ({ getCollection }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -42,5 +42,36 @@ describe('empty collection caching', () => {
     vi.clearAllMocks();
     await getAgents();
     expect(getCollection).toHaveBeenCalledWith('agents');
+  });
+});
+
+describe('concurrent collection loads', () => {
+  it('shares a pending load only for matching options', async () => {
+    vi.stubEnv('DISABLE_EVENTCATALOG_CACHE', 'false');
+    const { getServices } = await import('../collections/services');
+    const first = getServices();
+    expect(getServices({ getAllVersions: true })).toBe(first);
+    expect(getServices({ returnBody: true })).not.toBe(first);
+    expect(getServices({ getAllVersions: false })).not.toBe(first);
+    await Promise.all([first, getServices({ returnBody: true }), getServices({ getAllVersions: false })]);
+    expect(getCollection.mock.calls.filter(([key]) => key === 'services')).toHaveLength(3);
+  });
+
+  it('retries a failed load instead of caching its rejection', async () => {
+    vi.stubEnv('DISABLE_EVENTCATALOG_CACHE', 'false');
+    const { getAgents } = await import('../collections/agents');
+    getCollection.mockRejectedValueOnce(new Error('read failed'));
+    await expect(getAgents()).rejects.toThrow('read failed');
+    expect(await getAgents()).toEqual([]);
+  });
+
+  it('shares the participant and channel reads across message kinds and hydration options', async () => {
+    vi.stubEnv('DISABLE_EVENTCATALOG_CACHE', 'false');
+    const { getEvents, getCommands } = await import('../collections/messages');
+    const { getQueries } = await import('../collections/queries');
+    await Promise.all([getEvents(), getCommands(), getQueries(), getEvents({ hydrateServices: false })]);
+    for (const kind of ['agents', 'services', 'data-products', 'containers', 'channels']) {
+      expect(getCollection.mock.calls.filter(([key]) => key === kind)).toHaveLength(1);
+    }
   });
 });

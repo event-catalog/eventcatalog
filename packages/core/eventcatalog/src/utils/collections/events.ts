@@ -1,9 +1,8 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, isArchivedVersion } from './util';
-import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
-
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
+import { getMessageIndexes, lookupProducersAndConsumers } from './messages';
 
 type Event = CollectionEntry<'events'>;
 
@@ -12,51 +11,23 @@ interface Props {
   hydrateServices?: boolean;
 }
 
-// Simple in-memory cache
-let memoryCache: Record<string, Event[]> = {};
+const cached = createCollectionCache<Event[]>();
 
-export const getEvents = async ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Event[]> => {
-  // console.time('✅ New getEvents');
+export const getEvents = ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Event[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
+  return cached(cacheKey, () => loadEvents(getAllVersions, hydrateServices));
+};
 
-  // Check cache
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getEvents');
-    return memoryCache[cacheKey];
-  }
-
-  // 1. Fetch collections in parallel
-  const [allEvents, allAgents, allServices, allChannels, allDataProducts, allContainers] = await Promise.all([
-    getCollection('events'),
-    getCollection('agents'),
-    getCollection('services'),
-    getCollection('channels'),
-    getCollection('data-products'),
-    getCollection('containers'),
-  ]);
-
-  // 2. Build optimized maps
+async function loadEvents(getAllVersions: boolean, hydrateServices: boolean): Promise<Event[]> {
+  const [allEvents, { pcIndex, channelById }] = await Promise.all([getCollection('events'), getMessageIndexes()]);
   const eventMap = createVersionedMap(allEvents);
-  const pcIndex = buildProducerConsumerIndex(allAgents, allServices, allDataProducts, allContainers);
 
-  // Build channel lookup map: channelId → channel entries
-  const channelById = new Map<string, typeof allChannels>();
-  for (const ch of allChannels) {
-    let list = channelById.get(ch.data.id);
-    if (!list) {
-      list = [];
-      channelById.set(ch.data.id, list);
-    }
-    list.push(ch);
-  }
-
-  // 3. Filter events
   const targetEvents = allEvents.filter((event) => {
     if (!getAllVersions && isArchivedVersion(event.filePath)) return false;
     return true;
   });
 
-  // 4. Enrich events
+  // Enrich events
   const processedEvents = await Promise.all(
     targetEvents.map(async (event) => {
       // Version info
@@ -94,8 +65,5 @@ export const getEvents = async ({ getAllVersions = true, hydrateServices = true 
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedEvents;
-  // console.timeEnd('✅ New getEvents');
-
   return processedEvents;
-};
+}

@@ -1,9 +1,8 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { createVersionedMap, isArchivedVersion } from './util';
-import { buildProducerConsumerIndex, lookupProducersAndConsumers } from './messages';
-
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
+import { getMessageIndexes, lookupProducersAndConsumers } from './messages';
 
 type Command = CollectionEntry<'commands'>;
 
@@ -12,51 +11,23 @@ interface Props {
   hydrateServices?: boolean;
 }
 
-// Simple in-memory cache
-let memoryCache: Record<string, Command[]> = {};
+const cached = createCollectionCache<Command[]>();
 
-export const getCommands = async ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Command[]> => {
-  // console.time('✅ New getCommands');
+export const getCommands = ({ getAllVersions = true, hydrateServices = true }: Props = {}): Promise<Command[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
+  return cached(cacheKey, () => loadCommands(getAllVersions, hydrateServices));
+};
 
-  // Check cache
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    // console.timeEnd('✅ New getCommands');
-    return memoryCache[cacheKey];
-  }
-
-  // 1. Fetch collections in parallel
-  const [allCommands, allAgents, allServices, allChannels, allDataProducts, allContainers] = await Promise.all([
-    getCollection('commands'),
-    getCollection('agents'),
-    getCollection('services'),
-    getCollection('channels'),
-    getCollection('data-products'),
-    getCollection('containers'),
-  ]);
-
-  // 2. Build optimized maps
+async function loadCommands(getAllVersions: boolean, hydrateServices: boolean): Promise<Command[]> {
+  const [allCommands, { pcIndex, channelById }] = await Promise.all([getCollection('commands'), getMessageIndexes()]);
   const commandMap = createVersionedMap(allCommands);
-  const pcIndex = buildProducerConsumerIndex(allAgents, allServices, allDataProducts, allContainers);
 
-  // Build channel lookup map: channelId → channel entries
-  const channelById = new Map<string, typeof allChannels>();
-  for (const ch of allChannels) {
-    let list = channelById.get(ch.data.id);
-    if (!list) {
-      list = [];
-      channelById.set(ch.data.id, list);
-    }
-    list.push(ch);
-  }
-
-  // 3. Filter commands
   const targetCommands = allCommands.filter((command) => {
     if (!getAllVersions && isArchivedVersion(command.filePath)) return false;
     return true;
   });
 
-  // 4. Enrich commands
+  // Enrich commands
   const processedCommands = await Promise.all(
     targetCommands.map(async (command) => {
       // Version info
@@ -94,8 +65,5 @@ export const getCommands = async ({ getAllVersions = true, hydrateServices = tru
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedCommands;
-  // console.timeEnd('✅ New getCommands');
-
   return processedCommands;
-};
+}

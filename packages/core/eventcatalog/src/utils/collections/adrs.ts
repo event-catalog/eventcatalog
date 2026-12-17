@@ -1,3 +1,4 @@
+import { createCollectionCache } from './collection-cache';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { CollectionTypes, CollectionUserTypes } from '@types';
 import {
@@ -20,8 +21,6 @@ export {
   type AdrStatus,
 } from './adr-constants';
 
-const CACHE_ENABLED = process.env.DISABLE_EVENTCATALOG_CACHE !== 'true';
-
 export type Adr = CollectionEntry<'adrs'>;
 export type AdrResourceType = NonNullable<Adr['data']['appliesTo']>[number]['type'];
 export type AdrPointer = { id: string; version?: string };
@@ -32,15 +31,14 @@ interface Props {
   returnBody?: boolean;
 }
 
-let memoryCache: Record<string, Adr[]> = {};
+const cached = createCollectionCache<Adr[]>();
 
-export const getAdrs = async ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Adr[]> => {
+export const getAdrs = ({ getAllVersions = true, returnBody = false }: Props = {}): Promise<Adr[]> => {
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${returnBody ? 'withBody' : 'noBody'}`;
+  return cached(cacheKey, () => loadAdrs(getAllVersions, returnBody));
+};
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
-    return memoryCache[cacheKey];
-  }
-
+async function loadAdrs(getAllVersions: boolean, returnBody: boolean): Promise<Adr[]> {
   const allAdrs = await getCollection('adrs');
   const adrMap = createVersionedMap(allAdrs);
 
@@ -71,10 +69,8 @@ export const getAdrs = async ({ getAllVersions = true, returnBody = false }: Pro
     return (a.data.name || a.data.id).localeCompare(b.data.name || b.data.id);
   });
 
-  memoryCache[cacheKey] = processedAdrs;
-
   return processedAdrs;
-};
+}
 
 export const getAdrNodeKey = (adr: Adr) => `adr:${adr.data.id}:${adr.data.version}`;
 
