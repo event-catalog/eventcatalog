@@ -996,6 +996,21 @@ function recolorDarkWardleyMap(svg: SVGElement): void {
 }
 
 /**
+ * Replaces a diagram's "Loading graph..." message with why it couldn't be drawn
+ */
+function showMermaidError(graph: Element, error: unknown): void {
+  const title = document.createElement('p');
+  title.className = 'text-[rgb(var(--ec-page-text))]';
+  title.textContent = 'Unable to render this Mermaid diagram';
+
+  const details = document.createElement('pre');
+  details.className = 'overflow-auto whitespace-pre-wrap text-xs';
+  details.textContent = error instanceof Error ? error.message : String(error);
+
+  graph.replaceChildren(title, details);
+}
+
+/**
  * High-level function to render Mermaid diagrams with zoom
  */
 export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, mermaidConfig?: any): Promise<void> {
@@ -1007,7 +1022,14 @@ export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, m
   lastMermaidConfig = mermaidConfig;
   ensureThemeObserver();
 
-  const { default: mermaid } = await import('mermaid');
+  let mermaid: typeof import('mermaid').default;
+  try {
+    ({ default: mermaid } = await import('mermaid'));
+  } catch (e) {
+    console.error('Failed to load mermaid:', e);
+    Array.from(graphs).forEach((graph) => showMermaidError(graph, e));
+    return;
+  }
   if (generation !== mermaidRenderGeneration) return;
 
   // Apply any custom mermaid configuration
@@ -1057,6 +1079,8 @@ export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, m
       nodeSpacing: 0,
     },
     startOnLoad: false,
+    // Errors are shown in the diagram's own block, not drawn at the bottom of the page
+    suppressErrorRendering: true,
     fontFamily: 'var(--sans-font)',
     theme: currentTheme,
     themeVariables: isDarkMode ? darkThemeVariables : undefined,
@@ -1104,6 +1128,8 @@ export async function renderMermaidWithZoom(graphs: HTMLCollectionOf<Element>, m
       }
     } catch (e) {
       console.error('Mermaid render error:', e);
+      if (renderingAborted || generation !== mermaidRenderGeneration) return;
+      showMermaidError(graph, e);
     }
   }
 }

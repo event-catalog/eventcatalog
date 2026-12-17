@@ -6,6 +6,7 @@ import { getCollection, render } from 'astro:content';
 import components from '@components/MDX/components';
 import { getExampleEntriesForMessage, getExampleEntryDetails } from '@utils/collections/examples';
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import { Page } from './_index.data';
 import SchemaPageViewer from '@components/SchemaExplorer/SchemaPageViewer';
 import { pageDataLoader } from '@utils/page-loaders/page-data-loader';
@@ -285,4 +286,5 @@ const versionChoices = sortedVersions.map(({ graph: _graph, ...version }) => {
       )
     }
   </div>
+  <DiagramRenderer />
 </VerticalSideBarLayout>

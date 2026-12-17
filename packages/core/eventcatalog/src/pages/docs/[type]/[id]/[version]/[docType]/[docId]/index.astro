@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import NewVersionBanner from '@components/NewVersionBanner.astro';
 import components from '@components/MDX/components';
 import CopyAsMarkdown from '@components/CopyAsMarkdown';
@@ -170,6 +171,7 @@ const pagefindAttributes =
       </aside>
     </div>
   </main>
+  <DiagramRenderer />
 </VerticalSideBarLayout>
 
 <style is:global>

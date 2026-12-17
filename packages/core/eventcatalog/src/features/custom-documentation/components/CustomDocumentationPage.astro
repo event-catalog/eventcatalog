@@ -1,5 +1,6 @@
 ---
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import { getEntry, render } from 'astro:content';
 import config from '@config';
 import { AlignLeftIcon, TagIcon, UserIcon, UsersIcon } from 'lucide-react';
@@ -375,14 +376,7 @@ const editUrl =
   }
 </style>
 
-<script define:vars={{ props, config }}>
-  // Fix to pass information to componets that are client side only
-  // and require catalog information
-  window.eventcatalog = {};
-  // @ts-ignore
-
-  window.eventcatalog.mermaid = config.mermaid;
-</script>
+<DiagramRenderer />
 
 <script>
   // @ts-nocheck
@@ -496,34 +490,4 @@ const editUrl =
   setupObserver();
 
   document.addEventListener('astro:page-load', setupObserver);
-</script>
-
-<script>
-  import { destroyZoomInstances, renderMermaidWithZoom, renderPlantUMLWithZoom } from '@utils/mermaid-zoom';
-
-  function initDiagrams() {
-    destroyZoomInstances();
-
-    const mermaidGraphs = document.getElementsByClassName('mermaid');
-    if (mermaidGraphs.length > 0) {
-      renderMermaidWithZoom(mermaidGraphs, window.eventcatalog?.mermaid);
-    }
-
-    const plantumlBlocks = document.getElementsByClassName('plantuml');
-    if (plantumlBlocks.length > 0) {
-      renderPlantUMLWithZoom(plantumlBlocks);
-    }
-  }
-
-  // Run on initial load and page transitions
-  initDiagrams();
-  document.addEventListener('astro:page-load', initDiagrams);
-
-  // Make available globally for accordion component
-  window.renderDiagrams = (graphs: HTMLCollectionOf<Element>) => {
-    renderMermaidWithZoom(graphs, window.eventcatalog?.mermaid);
-  };
-  window.renderPlantUML = (blocks: HTMLCollectionOf<Element>) => {
-    renderPlantUMLWithZoom(blocks);
-  };
 </script>

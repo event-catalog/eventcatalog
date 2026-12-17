@@ -1,0 +1,20 @@
+---
+import config from '@config';
+
+/**
+ * Draws the Mermaid and PlantUML diagrams on a page. Markdown only outputs a "Loading graph..." placeholder for each
+ * diagram, so every page that renders markdown needs this.
+ */
+const mermaid = config.mermaid ?? null;
+---
+
+<script is:inline define:vars={{ mermaid }}>
+  window.eventcatalog = window.eventcatalog || {};
+  window.eventcatalog.mermaid = mermaid;
+</script>
+
+<script>
+  import { setupDiagrams } from '@utils/render-diagrams';
+
+  setupDiagrams();
+</script>

@@ -10,6 +10,7 @@ import { getPreviousVersion, getResourceNoun } from '@utils/collections/util';
 import { getDiffsForCurrentAndPreviousVersion } from '@utils/file-diffs';
 import { isIconPath, resolveIconUrl } from '@utils/icon';
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 import Badge from '@components/Badge.astro';
 import { ClientRouter } from 'astro:transitions';
 import { HistoryIcon } from 'lucide-react';
@@ -292,4 +293,5 @@ const releaseCount = `${logList.length} ${logList.length === 1 ? 'release' : 're
     </script>
   </main>
   <ClientRouter />
+  <DiagramRenderer />
 </VerticalSideBarLayout>

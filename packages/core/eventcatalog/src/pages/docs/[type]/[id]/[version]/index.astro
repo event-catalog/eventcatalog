@@ -6,6 +6,7 @@ import { render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 
 import VerticalSideBarLayout from '@layouts/VerticalSideBarLayout.astro';
+import DiagramRenderer from '@components/DiagramRenderer.astro';
 
 import components from '@components/MDX/components';
 import NodeGraph from '@components/MDX/NodeGraph/NodeGraph.astro';
@@ -816,54 +817,8 @@ if (!isAdrPage && !isProposalPage && !hasCurrentFlowEmbed && !hasCurrentPageNode
       }
     </style>
 
-    <script define:vars={{ config }}>
-      window.eventcatalog = {};
-      window.eventcatalog.mermaid = config.mermaid;
-    </script>
+    <DiagramRenderer />
 
-    <script>
-      import { destroyZoomInstances, renderMermaidWithZoom } from '@utils/mermaid-zoom';
-
-      // Listen for Astro transitions
-      document.addEventListener('astro:page-load', () => {
-        destroyZoomInstances();
-        const graphs = document.getElementsByClassName('mermaid');
-        if (graphs.length > 0) {
-          renderMermaidWithZoom(graphs, window.eventcatalog?.mermaid);
-        }
-      });
-
-      // Initial render
-      const graphs = document.getElementsByClassName('mermaid');
-      if (graphs.length > 0) {
-        renderMermaidWithZoom(graphs, window.eventcatalog?.mermaid);
-      }
-
-      // Make available globally for accordion component
-      window.renderDiagrams = (graphs: HTMLCollectionOf<Element>) => {
-        renderMermaidWithZoom(graphs, window.eventcatalog?.mermaid);
-      };
-    </script>
-
-    <script>
-      import { renderPlantUMLWithZoom } from '@utils/mermaid-zoom';
-
-      function initPlantUML() {
-        const blocks = document.getElementsByClassName('plantuml');
-        if (blocks.length > 0) {
-          renderPlantUMLWithZoom(blocks);
-        }
-      }
-
-      // Run on initial load and page transitions
-      initPlantUML();
-      document.addEventListener('astro:page-load', initPlantUML);
-
-      // Make available globally for accordion component
-      window.renderPlantUML = (blocks: HTMLCollectionOf<Element>) => {
-        renderPlantUMLWithZoom(blocks);
-      };
-    </script>
     <script>
       // @ts-nocheck
       function setupObserver() {
