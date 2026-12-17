@@ -17,7 +17,7 @@ export const getDataProducts = async ({ getAllVersions = true }: Props = {}): Pr
   // console.time('✅ New getEntities');
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
 
-  if (CACHE_ENABLED && memoryCache[cacheKey] && memoryCache[cacheKey].length > 0) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getEntities');
     return memoryCache[cacheKey];
   }

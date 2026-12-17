@@ -16,7 +16,7 @@ export const getContainers = async ({ getAllVersions = true }: Props = {}): Prom
   // console.time('✅ New getContainers');
   const cacheKey = getAllVersions ? 'allVersions' : 'currentVersions';
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getContainers');
     return memoryCache[cacheKey];
   }

@@ -19,7 +19,7 @@ export const getQueries = async ({ getAllVersions = true, hydrateServices = true
   // console.time('✅ New getQueries');
   const cacheKey = `${getAllVersions ? 'allVersions' : 'currentVersions'}-${hydrateServices ? 'hydrated' : 'minimal'}`;
 
-  if (memoryCache[cacheKey] && memoryCache[cacheKey].length > 0 && CACHE_ENABLED) {
+  if (CACHE_ENABLED && memoryCache[cacheKey] !== undefined) {
     // console.timeEnd('✅ New getQueries');
     return memoryCache[cacheKey];
   }
