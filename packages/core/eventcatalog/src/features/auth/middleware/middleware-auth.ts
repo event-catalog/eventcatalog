@@ -93,6 +93,9 @@ export function getPublicRoutes(isLLMSTextEnabled: boolean) {
   ];
 }
 
+// Load balancers and probes (Kubernetes, ECS) check health without signing in
+export const isHealthCheckRoute = (pathname: string) => pathname === '/api/health' || pathname === '/api/health/';
+
 export function isMcpRoute(pathname: string) {
   return pathname === '/docs/mcp' || pathname.startsWith('/docs/mcp/');
 }
@@ -129,6 +132,7 @@ export const authMiddleware: MiddlewareHandler = async (context, next) => {
 
   if (
     pathname.startsWith('/_') ||
+    isHealthCheckRoute(pathname) ||
     (isEventCatalogMCPAuthEnabled() && isMcpRoute(pathname)) ||
     systemRoutes.some((route) => pathname.startsWith(route)) ||
     pathname.startsWith('/.well-known/') ||

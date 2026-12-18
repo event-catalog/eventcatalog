@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   findMatchingRule,
   getPublicRoutes,
+  isHealthCheckRoute,
   isMcpRoute,
   matchesPattern,
   normalizeUserData,
@@ -156,6 +157,16 @@ describe('middleware-auth', () => {
       expect(getPublicRoutes(false)).not.toContain('/docs/llm/ubiquitous-language.txt');
       expect(getPublicRoutes(false)).not.toContain('/docs/llm/llms.txt');
       expect(getPublicRoutes(false)).not.toContain('/docs/llm/llms-full.txt');
+    });
+  });
+
+  describe('isHealthCheckRoute', () => {
+    it('matches the health check endpoint only', () => {
+      expect(isHealthCheckRoute('/api/health')).toBe(true);
+      expect(isHealthCheckRoute('/api/health/')).toBe(true);
+      expect(isHealthCheckRoute('/api/health-report')).toBe(false);
+      expect(isHealthCheckRoute('/api/health/details')).toBe(false);
+      expect(isHealthCheckRoute('/api/sidebar-data.json')).toBe(false);
     });
   });
 
