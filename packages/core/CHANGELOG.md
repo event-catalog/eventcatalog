@@ -1,5 +1,15 @@
 # @eventcatalog/core
 
+## 5.25.0
+
+### Minor Changes
+
+- 3eca26e: feat(core): add a `/api/health` endpoint for load balancers and Kubernetes liveness and readiness probes. It answers 200 with `{"status":"ok"}` and needs no sign-in.
+
+### Patch Changes
+
+- 04f91f4: fix(core): make links in Mermaid diagrams clickable, show actor and database names in dark mode, and explain empty or invalid diagrams instead of loading forever
+
 ## 5.24.2
 
 ### Patch Changes
