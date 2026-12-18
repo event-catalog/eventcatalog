@@ -1,5 +1,11 @@
 # @eventcatalog/core
 
+## 5.25.1
+
+### Patch Changes
+
+- eb272a6: fix(core): stop drawing a direct "publishes and subscribes" edge when a service sends and receives a message through channels
+
 ## 5.25.0
 
 ### Minor Changes
