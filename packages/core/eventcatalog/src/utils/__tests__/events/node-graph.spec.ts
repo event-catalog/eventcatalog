@@ -183,6 +183,17 @@ describe('Events NodeGraph', () => {
       expect(edges).toEqual(expectedEdges);
     });
 
+    it('when a service sends and receives the event through channels, the event reaches it through the channels and not a direct edge', async () => {
+      const { edges } = await getNodesAndEdges({ id: 'OrderUpdated', version: '1.0.0', layout: false });
+
+      expect(edges.map((edge: any) => edge.id).sort()).toEqual([
+        'OrderEnrichmentQueue-1.0.0-OrderEnrichmentService-1.0.0',
+        'OrderEnrichmentService-1.0.0-OrderUpdated-1.0.0',
+        'OrderUpdated-1.0.0-OrderUpdatedTopic-1.0.0',
+        'OrderUpdatedTopic-1.0.0-OrderEnrichmentQueue-1.0.0',
+      ]);
+    });
+
     it('if the consumer of an event has defined a channel, it will render the channel node and edges', async () => {
       const { nodes, edges } = await getNodesAndEdges({ id: 'EmailSent', version: '1.0.0' });
 
