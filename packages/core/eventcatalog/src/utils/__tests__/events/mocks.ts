@@ -149,6 +149,17 @@ export const mockServices = [
       ],
     },
   },
+  {
+    id: 'OrderEnrichmentService',
+    slug: 'OrderEnrichmentService',
+    collection: 'services',
+    data: {
+      id: 'OrderEnrichmentService',
+      version: '1.0.0',
+      sends: [{ id: 'OrderUpdated', version: '1.0.0', to: [{ id: 'OrderUpdatedTopic' }] }],
+      receives: [{ id: 'OrderUpdated', version: '1.0.0', from: [{ id: 'OrderEnrichmentQueue' }] }],
+    },
+  },
 ];
 
 export const mockChannels = [
@@ -158,6 +169,25 @@ export const mockChannels = [
     collection: 'channels',
     data: {
       id: 'EmailChannel',
+      version: '1.0.0',
+    },
+  },
+  {
+    id: 'OrderUpdatedTopic',
+    slug: 'OrderUpdatedTopic',
+    collection: 'channels',
+    data: {
+      id: 'OrderUpdatedTopic',
+      version: '1.0.0',
+      routes: [{ id: 'OrderEnrichmentQueue' }],
+    },
+  },
+  {
+    id: 'OrderEnrichmentQueue',
+    slug: 'OrderEnrichmentQueue',
+    collection: 'channels',
+    data: {
+      id: 'OrderEnrichmentQueue',
       version: '1.0.0',
     },
   },
@@ -242,6 +272,15 @@ export const mockEvents = [
     collection: 'events',
     data: {
       id: 'DanglingChannelEvent',
+      version: '1.0.0',
+    },
+  },
+  {
+    id: 'OrderUpdated',
+    slug: 'OrderUpdated',
+    collection: 'events',
+    data: {
+      id: 'OrderUpdated',
       version: '1.0.0',
     },
   },

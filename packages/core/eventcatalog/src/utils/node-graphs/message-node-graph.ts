@@ -228,10 +228,18 @@ const getNodesAndEdges = async ({
   const producers = ((message.data.producers as ProducerConsumerResource[]) || []).filter(isDrawn);
   const consumers = ((message.data.consumers as ProducerConsumerResource[]) || []).filter(isDrawn);
 
-  // Track nodes that are both sent and received (only resources that send and receive through channels)
+  // Resources that both send and receive the message get a direct "publishes and subscribes" edge, unless they do
+  // both through channels: then the channel loops already draw the route from the message back to them
   const routableProducers = producers.filter(isRoutable);
   const routableConsumers = consumers.filter(isRoutable);
-  const bothSentAndReceived = findMatchingNodes(routableProducers as any, routableConsumers as any);
+  const matchesMessage = (pointer: { id: string; version?: string }) =>
+    pointer.id === message.data.id && versionMatches(pointer.version, message.data.version);
+  const sendsAndReceivesThroughChannels = (resource: RoutableResource) =>
+    (resource.data.sends?.find(matchesMessage)?.to ?? []).length > 0 &&
+    (resource.data.receives?.find(matchesMessage)?.from ?? []).length > 0;
+  const bothSentAndReceived = (
+    findMatchingNodes(routableProducers as any, routableConsumers as any) as RoutableResource[]
+  ).filter((resource) => !sendsAndReceivesThroughChannels(resource));
 
   for (const producer of producers) {
     nodes.push({
