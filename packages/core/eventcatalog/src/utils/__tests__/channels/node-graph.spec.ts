@@ -58,6 +58,25 @@ const mockChannels = [
       version: '1.0.0',
     },
   },
+  // A saga's queue, fed by two topics
+  {
+    id: 'SagaTopicA-1.0.0',
+    slug: 'SagaTopicA',
+    collection: 'channels',
+    data: { id: 'SagaTopicA', name: 'Saga Topic A', version: '1.0.0', routes: [{ id: 'SagaQueue' }] },
+  },
+  {
+    id: 'SagaTopicB-1.0.0',
+    slug: 'SagaTopicB',
+    collection: 'channels',
+    data: { id: 'SagaTopicB', name: 'Saga Topic B', version: '1.0.0', routes: [{ id: 'SagaQueue' }] },
+  },
+  {
+    id: 'SagaQueue-1.0.0',
+    slug: 'SagaQueue',
+    collection: 'channels',
+    data: { id: 'SagaQueue', name: 'Saga Queue', version: '1.0.0' },
+  },
 ];
 
 const mockEvents = [
@@ -94,6 +113,24 @@ const mockEvents = [
       version: '1.0.0',
       channels: [{ id: 'UnrelatedChannel', version: '1.0.0' }],
     },
+  },
+  {
+    id: 'SagaMessageA-1.0.0',
+    slug: 'SagaMessageA',
+    collection: 'events',
+    data: { id: 'SagaMessageA', name: 'Saga Message A', version: '1.0.0' },
+  },
+  {
+    id: 'SagaMessageB-1.0.0',
+    slug: 'SagaMessageB',
+    collection: 'events',
+    data: { id: 'SagaMessageB', name: 'Saga Message B', version: '1.0.0' },
+  },
+  {
+    id: 'MessageNothingSends-1.0.0',
+    slug: 'MessageNothingSends',
+    collection: 'events',
+    data: { id: 'MessageNothingSends', name: 'Message Nothing Sends', version: '1.0.0' },
   },
 ];
 
@@ -161,6 +198,36 @@ const mockServices = [
       receives: [
         { id: 'OrderCreated', version: '1.0.0', from: [{ id: 'FinalQueue', version: '1.0.0' }] },
         { id: 'OrderUpdated', version: '1.0.0', from: [{ id: 'FinalQueue', version: '1.0.0' }] },
+      ],
+    },
+  },
+  {
+    id: 'AuditService-1.0.0',
+    slug: 'AuditService',
+    collection: 'services',
+    data: {
+      id: 'AuditService',
+      name: 'Audit Service',
+      version: '1.0.0',
+      // Nothing says where this message is put, so it's drawn on every channel that leads to FinalQueue
+      receives: [{ id: 'MessageNothingSends', version: '1.0.0', from: [{ id: 'FinalQueue', version: '1.0.0' }] }],
+    },
+  },
+  {
+    id: 'SagaService-1.0.0',
+    slug: 'SagaService',
+    collection: 'services',
+    data: {
+      id: 'SagaService',
+      name: 'Saga Service',
+      version: '1.0.0',
+      sends: [
+        { id: 'SagaMessageA', version: '1.0.0', to: [{ id: 'SagaTopicA' }] },
+        { id: 'SagaMessageB', version: '1.0.0', to: [{ id: 'SagaTopicB' }] },
+      ],
+      receives: [
+        { id: 'SagaMessageA', version: '1.0.0', from: [{ id: 'SagaQueue' }] },
+        { id: 'SagaMessageB', version: '1.0.0', from: [{ id: 'SagaQueue' }] },
       ],
     },
   },
@@ -328,6 +395,29 @@ describe('Channels NodeGraph', () => {
       const { nodes } = await getNodesAndEdges({ id: 'EventBus', version: '1.0.0' });
 
       expect(idsFor(nodes)).not.toContain('MessageOnAnotherChannel-1.0.0');
+    });
+
+    it('when a queue is fed by several topics, each topic only shows the messages sent to it', async () => {
+      const topicA = await getNodesAndEdges({ id: 'SagaTopicA', version: '1.0.0', layout: false });
+      const topicB = await getNodesAndEdges({ id: 'SagaTopicB', version: '1.0.0', layout: false });
+
+      expect(idsFor(topicA.nodes)).toContain('SagaMessageA-1.0.0');
+      expect(idsFor(topicA.nodes)).not.toContain('SagaMessageB-1.0.0');
+      expect(edgesFor(topicA.edges)).toEqual(expect.arrayContaining(['SagaQueue-1.0.0 -> SagaService-1.0.0 (subscribed to)']));
+      expect(idsFor(topicB.nodes)).toContain('SagaMessageB-1.0.0');
+      expect(idsFor(topicB.nodes)).not.toContain('SagaMessageA-1.0.0');
+    });
+
+    it('when a queue is fed by several topics, the queue shows every message it receives', async () => {
+      const { nodes } = await getNodesAndEdges({ id: 'SagaQueue', version: '1.0.0', layout: false });
+
+      expect(idsFor(nodes)).toEqual(expect.arrayContaining(['SagaMessageA-1.0.0', 'SagaMessageB-1.0.0']));
+    });
+
+    it('when nothing says which channel a message is put on, a consumer receiving it further down the route is still shown', async () => {
+      const { nodes } = await getNodesAndEdges({ id: 'EventBus', version: '1.0.0', layout: false });
+
+      expect(idsFor(nodes)).toContain('MessageNothingSends-1.0.0');
     });
 
     it('when the channel routes to another channel, the routed channel is rendered downstream', async () => {
