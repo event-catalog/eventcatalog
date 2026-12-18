@@ -93,8 +93,12 @@ export function getPublicRoutes(isLLMSTextEnabled: boolean) {
   ];
 }
 
-// Load balancers and probes (Kubernetes, ECS) check health without signing in
-export const isHealthCheckRoute = (pathname: string) => pathname === '/api/health' || pathname === '/api/health/';
+// Load balancers and probes (Kubernetes, ECS) check health without signing in. Only the exact path is
+// public, under the catalog's base path when it has one (e.g. `/catalog/api/health`).
+export const isHealthCheckRoute = (pathname: string, base: string = import.meta.env.BASE_URL ?? '/') => {
+  const healthPath = `${base.replace(/\/+$/, '')}/api/health`;
+  return pathname === healthPath || pathname === `${healthPath}/`;
+};
 
 export function isMcpRoute(pathname: string) {
   return pathname === '/docs/mcp' || pathname.startsWith('/docs/mcp/');

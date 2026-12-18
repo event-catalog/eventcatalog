@@ -168,6 +168,13 @@ describe('middleware-auth', () => {
       expect(isHealthCheckRoute('/api/health/details')).toBe(false);
       expect(isHealthCheckRoute('/api/sidebar-data.json')).toBe(false);
     });
+
+    it('matches the health check endpoint under the catalog base path', () => {
+      expect(isHealthCheckRoute('/catalog/api/health', '/catalog')).toBe(true);
+      expect(isHealthCheckRoute('/catalog/api/health/', '/catalog/')).toBe(true);
+      expect(isHealthCheckRoute('/api/health', '/catalog')).toBe(false);
+      expect(isHealthCheckRoute('/catalog/api/health-report', '/catalog')).toBe(false);
+    });
   });
 
   describe('isMcpRoute', () => {
