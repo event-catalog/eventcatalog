@@ -26,6 +26,9 @@ const getDetails = (claims: Record<string, unknown>): LicenseDetails => ({
 });
 
 const INVALID_REASONS: Record<string, string> = {
+  // FIPS mode blocks Ed25519, which licenses are signed with by default
+  LICENSE_ALGORITHM_NOT_SUPPORTED:
+    'this system does not support its signature, contact hello@eventcatalog.dev for a FIPS-compatible license',
   LICENSE_FILE_EMPTY: 'the file is empty',
   LICENSE_NOT_YET_VALID: 'it is not valid yet',
   LICENSE_SIGNATURE_INVALID: 'its signature is invalid',

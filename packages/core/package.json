@@ -85,7 +85,7 @@
     "@auth/core": "^0.41.3",
     "@eventcatalog/exporters": "workspace:*",
     "@eventcatalog/fitness": "workspace:*",
-    "@eventcatalog/license": "^0.0.9",
+    "@eventcatalog/license": "^0.0.10",
     "@eventcatalog/linter": "workspace:*",
     "@eventcatalog/sdk": "workspace:*",
     "@eventcatalog/visualiser": "workspace:^",

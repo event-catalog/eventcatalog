@@ -170,6 +170,18 @@ describe('license status', () => {
       });
       expect(consoleError).not.toHaveBeenCalled();
     });
+
+    it('explains how to get a license that works when the system does not support its signature (FIPS mode)', async () => {
+      fs.writeFileSync(path.join(projectDirectory, 'license.jwt'), token({ exp }));
+      license.verifyOfflineLicense.mockRejectedValue(
+        Object.assign(new Error('unsupported'), { code: 'LICENSE_ALGORITHM_NOT_SUPPORTED' })
+      );
+
+      await expect(getLicenseStatus(projectDirectory)).resolves.toEqual({
+        state: 'invalid',
+        reason: 'this system does not support its signature, contact hello@eventcatalog.dev for a FIPS-compatible license',
+      });
+    });
   });
 
   describe('getLicenseStatusMessage', () => {
