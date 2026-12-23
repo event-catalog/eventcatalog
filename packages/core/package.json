@@ -161,7 +161,7 @@
     "remark-directive": "^3.0.0",
     "remark-gfm": "^4.0.1",
     "rimraf": "^6.1.4",
-    "semver": "7.6.3",
+    "semver": "7.8.6",
     "set-cookie-parser": "^2.7.1",
     "sonner": "^2.0.7",
     "sql.js": "^1.12.0",
