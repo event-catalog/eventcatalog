@@ -1,5 +1,12 @@
 # @eventcatalog/core
 
+## 5.25.1
+
+### Patch Changes
+
+- 1a5b8f2: fix(core): verify licenses on FIPS-enabled systems, with a license signed for them (ES256). Existing licenses keep working
+- eb272a6: fix(core): stop drawing a direct "publishes and subscribes" edge when a service sends and receives a message through channels
+
 ## 5.25.0
 
 ### Minor Changes
