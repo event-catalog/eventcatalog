@@ -37,7 +37,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.18)
+        version: 2.1.6(hono@4.13.26)
       '@modelcontextprotocol/client':
         specifier: 2.3.1
         version: 2.3.1
@@ -48,8 +48,8 @@ importers:
         specifier: 2.3.1
         version: 2.3.1
       hono:
-        specifier: ^4.13.16
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.26
       lz-string:
         specifier: ^1.5.0
         version: 1.5.0
@@ -161,7 +161,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.0)(@types/node@20.19.19)(jsdom@27.0.0(postcss@8.5.32))(vite@8.3.6(@types/node@20.19.19)(esbuild@0.25.10)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.0)(@types/node@20.19.19)(jsdom@27.0.0(postcss@8.5.32))(vite@8.3.6(@types/node@20.19.19)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/cli:
     dependencies:
@@ -210,7 +210,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.0)(@types/node@20.19.19)(jsdom@27.0.0(postcss@8.5.32))(vite@8.3.6(@types/node@20.19.19)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.0)(@types/node@20.19.19)(jsdom@27.0.0(postcss@8.5.32))(vite@8.3.6(@types/node@20.19.19)(esbuild@0.25.10)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/connectors:
     dependencies:
@@ -405,8 +405,8 @@ importers:
         specifier: ^4.0.3
         version: 4.0.3
       hono:
-        specifier: ^4.13.16
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.26
       html-to-image:
         specifier: ^1.11.11
         version: 1.11.13
@@ -6164,8 +6164,8 @@ packages:
   highlightjs-vue@1.0.0:
     resolution: {integrity: sha512-PDEfEF102G23vHmPhLyPboFCD+BkMGu+GuJe2d9/eH4FsCwvgBpnc9n0pGE+ffKdph38s6foEZiEjdgHdzp+IA==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.0:
@@ -10571,9 +10571,9 @@ snapshots:
     transitivePeerDependencies:
       - srvx
 
-  '@hono/node-server@2.1.6(hono@4.13.18)':
+  '@hono/node-server@2.1.6(hono@4.13.26)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.26
 
   '@iconify-json/logos@1.2.9':
     dependencies:
@@ -15154,7 +15154,7 @@ snapshots:
 
   highlightjs-vue@1.0.0: {}
 
-  hono@4.13.18: {}
+  hono@4.13.26: {}
 
   hookable@6.1.0: {}
 
