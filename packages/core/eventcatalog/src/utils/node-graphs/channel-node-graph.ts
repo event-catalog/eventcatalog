@@ -210,6 +210,37 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
     messageFlows.set(messageNodeId, flowForMessage);
   };
 
+  // The channels each message is put on: where its producers send it, or else the channels the message declares
+  const channelsMessagesArePutOn = new Map<string, CollectionEntry<'channels'>[]>();
+  const addChannelsMessageIsPutOn = (
+    message: CollectionEntry<CollectionMessageTypes>,
+    pointers: ChannelPointer[] | undefined
+  ) => {
+    const putOn = channelsMessagesArePutOn.get(generateIdForNode(message)) ?? [];
+    for (const pointer of pointers ?? []) {
+      const resolved = findInMap(channelMap, pointer.id, pointer.version) as CollectionEntry<'channels'> | undefined;
+      if (resolved) putOn.push(resolved);
+    }
+    channelsMessagesArePutOn.set(generateIdForNode(message), putOn);
+  };
+  for (const resource of [...services, ...agents, ...containers] as MessageProducerOrConsumer[]) {
+    for (const pointer of (resource.data.sends ?? []) as any[]) {
+      const message = findInMap(messageMap, pointer.id, pointer.version) as CollectionEntry<CollectionMessageTypes> | undefined;
+      if (!message) continue;
+      const sentTo = pointer.to as ChannelPointer[] | undefined;
+      addChannelsMessageIsPutOn(message, sentTo?.length ? sentTo : (message.data.channels as ChannelPointer[] | undefined));
+    }
+  }
+  for (const message of allMessages) addChannelsMessageIsPutOn(message, message.data.channels as ChannelPointer[] | undefined);
+
+  // A channel this one routes to can be fed by other channels too (e.g. a saga's queue fed by several topics), so a
+  // message received from it only passed through this channel if it's put on a channel that leads here. When nothing
+  // says where the message is put, it's kept.
+  const passesThroughFocusedChannel = (message: CollectionEntry<CollectionMessageTypes>) => {
+    const putOn = channelsMessagesArePutOn.get(generateIdForNode(message)) ?? [];
+    return putOn.length === 0 || putOn.some((putOnChannel) => getChannelChain(putOnChannel, channel, channels).length > 0);
+  };
+
   for (const resource of [...services, ...agents, ...containers] as MessageProducerOrConsumer[]) {
     const pointerGroups = [
       { pointers: resource.data.sends ?? [], channelKey: 'to' as const, direction: 'producers' as const },
@@ -227,7 +258,11 @@ export const getNodesAndEdges = async ({ id, version, mode = 'simple', layout = 
         const effectiveChannelPointers = hasExplicitChannels
           ? channelPointers
           : (message.data.channels as ChannelPointer[] | undefined);
-        const channelRoutes = getRoutesThroughFocusedChannel(effectiveChannelPointers, direction);
+        // A consumer receiving straight from this channel is kept; one receiving from a channel further on, only if
+        // the message passed through this channel to get there
+        const channelRoutes = getRoutesThroughFocusedChannel(effectiveChannelPointers, direction).filter(
+          (route) => direction === 'producers' || route.length === 1 || passesThroughFocusedChannel(message)
+        );
 
         if (channelRoutes.length > 0) {
           trackFlow(message, resource, direction, channelRoutes);
