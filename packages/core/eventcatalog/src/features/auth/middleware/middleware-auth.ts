@@ -4,6 +4,7 @@ import { getSession } from '@utils/auth-astro/server';
 import { isAuthEnabled, isEventCatalogMCPAuthEnabled } from '@utils/feature';
 import jwt from 'jsonwebtoken';
 import { isLLMSTxtEnabled } from '@utils/feature';
+import { buildUrl } from '@utils/url-builder';
 
 const isLLMSTextEnabled = isLLMSTxtEnabled();
 
@@ -100,6 +101,13 @@ export const isHealthCheckRoute = (pathname: string, base: string = import.meta.
   return pathname === healthPath || pathname === `${healthPath}/`;
 };
 
+// The path as routes are named here, without the catalog's base path (`/catalog/auth/login` is `/auth/login`)
+export const getRoutePath = (pathname: string, base: string = import.meta.env.BASE_URL ?? '/') => {
+  const root = base.replace(/\/+$/, '');
+  if (pathname !== root && !pathname.startsWith(`${root}/`)) return pathname;
+  return pathname.slice(root.length) || '/';
+};
+
 export function isMcpRoute(pathname: string) {
   return pathname === '/docs/mcp' || pathname.startsWith('/docs/mcp/');
 }
@@ -118,11 +126,14 @@ const signInRequired = () =>
 export const authMiddleware: MiddlewareHandler = async (context, next) => {
   const { request, redirect, locals } = context;
   const url = new URL(request.url);
-  const pathname = url.pathname;
+  const pathname = getRoutePath(url.pathname);
+  // Both keep the base path: the sign-in page's address, and where to return to after signing in
+  const redirectToSignIn = () =>
+    redirect(`${buildUrl('/auth/login')}?callbackUrl=${encodeURIComponent(url.pathname + url.search)}`);
 
   // If auth is disabled and we are on an auth route, redirect to home
   if (!isAuthEnabled() && pathname.includes('/auth')) {
-    return redirect('/');
+    return redirect(buildUrl('/'));
   }
 
   // Auth is disabled, skip auth check
@@ -136,7 +147,7 @@ export const authMiddleware: MiddlewareHandler = async (context, next) => {
 
   if (
     pathname.startsWith('/_') ||
-    isHealthCheckRoute(pathname) ||
+    isHealthCheckRoute(url.pathname) ||
     (isEventCatalogMCPAuthEnabled() && isMcpRoute(pathname)) ||
     systemRoutes.some((route) => pathname.startsWith(route)) ||
     pathname.startsWith('/.well-known/') ||
@@ -152,8 +163,7 @@ export const authMiddleware: MiddlewareHandler = async (context, next) => {
 
     if (!session) {
       if (isStudioApiRoute(pathname)) return signInRequired();
-      const callbackUrl = encodeURIComponent(pathname + url.search);
-      return redirect(`/auth/login?callbackUrl=${callbackUrl}`);
+      return redirectToSignIn();
     }
 
     // Normalize user data across providers
@@ -179,8 +189,7 @@ export const authMiddleware: MiddlewareHandler = async (context, next) => {
   } catch (error) {
     console.error('Session error:', error);
     if (isStudioApiRoute(pathname)) return signInRequired();
-    const callbackUrl = encodeURIComponent(pathname + url.search);
-    return redirect(`/auth/login?callbackUrl=${callbackUrl}`);
+    return redirectToSignIn();
   }
 
   return next();

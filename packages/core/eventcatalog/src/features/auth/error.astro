@@ -1,6 +1,7 @@
 ---
 import '../../styles/tailwind.css';
 import { formatPageTitle } from '@utils/page-title';
+import { buildUrl } from '@utils/url-builder';
 // src/pages/auth/error.astro
 
 const { searchParams } = new URL(Astro.request.url);
@@ -50,14 +51,14 @@ const pageTitle = formatPageTitle('Authentication Error');
 
           <div class="space-y-4">
             <a
-              href="/auth/login"
+              href={buildUrl('/auth/login')}
               class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-xs text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               Try Again
             </a>
 
             <a
-              href="/"
+              href={buildUrl('/')}
               class="w-full flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-xs text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               Back to Home

@@ -1,8 +1,9 @@
 import type { MiddlewareHandler } from 'astro';
-import { authMiddleware, shouldRedirectForbiddenResponse } from './middleware-auth.ts';
+import { authMiddleware, getRoutePath, shouldRedirectForbiddenResponse } from './middleware-auth.ts';
 import { sequence } from 'astro:middleware';
 import { importCatalogModule } from '@utils/catalog-modules';
 import { isSSR } from '@utils/feature';
+import { buildUrl } from '@utils/url-builder';
 import { markdownNegotiationMiddleware } from '../../markdown-negotiation/middleware.ts';
 
 // Try to load customer's custom RBAC middleware
@@ -27,13 +28,13 @@ try {
 const errorHandlingMiddleware: MiddlewareHandler = async (context, next) => {
   const response = await next();
 
-  if (response.status === 403 && shouldRedirectForbiddenResponse(context.url.pathname)) {
+  if (response.status === 403 && shouldRedirectForbiddenResponse(getRoutePath(context.url.pathname))) {
     const params = new URLSearchParams({
       path: context.url.pathname,
       returnTo: context.url.pathname + context.url.search,
     });
 
-    return context.redirect(`/unauthorized?${params.toString()}`);
+    return context.redirect(`${buildUrl('/unauthorized')}?${params.toString()}`);
   }
 
   return response;

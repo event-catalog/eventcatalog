@@ -4,6 +4,7 @@ import Okta from '@auth/core/providers/okta';
 import type { Account, Profile, User, Session } from '@auth/core/types';
 import { isAuthEnabled, isSSR } from '@utils/feature';
 import { importCatalogModule } from '@utils/catalog-modules';
+import { buildUrl } from '@utils/url-builder';
 import Google from '@auth/core/providers/google';
 import Auth0 from '@auth/core/providers/auth0';
 import Entra from '@auth/core/providers/microsoft-entra-id';
@@ -222,8 +223,8 @@ const getAuthConfig = async () => {
         },
       },
       pages: {
-        signIn: '/auth/login',
-        error: '/auth/error',
+        signIn: buildUrl('/auth/login'),
+        error: buildUrl('/auth/error'),
       },
       session: {
         strategy: 'jwt' as const,
