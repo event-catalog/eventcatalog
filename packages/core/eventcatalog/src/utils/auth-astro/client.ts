@@ -3,19 +3,24 @@
  * See ./config.ts for why this lives in Core.
  */
 
+import { buildUrl } from '../url-builder';
+
+// The auth routes, under the catalog's base path
+const authPrefix = () => buildUrl('/api/auth', true);
+
 interface AstroSignInOptions extends Record<string, unknown> {
   /** Where to send the user after signing in. Defaults to the current page. */
   callbackUrl?: string;
   /** Redirect after signing in. Defaults to `true`. */
   redirect?: boolean;
-  /** Base path for authentication. Defaults to `/api/auth`. */
+  /** Base path for authentication. Defaults to `/api/auth` under the catalog's base path. */
   prefix?: string;
 }
 
 interface AstroSignOutParams {
   /** Where to send the user after signing out. Defaults to the current page. */
   callbackUrl?: string;
-  /** Base path for authentication. Defaults to `/api/auth`. */
+  /** Base path for authentication. Defaults to `/api/auth` under the catalog's base path. */
   prefix?: string;
 }
 
@@ -24,7 +29,7 @@ interface AstroSignOutParams {
  */
 export async function signIn(providerId?: string, options?: AstroSignInOptions, authorizationParams?: Record<string, string>) {
   const { callbackUrl = window.location.href, redirect = true } = options ?? {};
-  const { prefix = '/api/auth', ...opts } = options ?? {};
+  const { prefix = authPrefix(), ...opts } = options ?? {};
 
   const isCredentials = providerId === 'credentials';
   const isEmail = providerId === 'email';
@@ -66,7 +71,7 @@ export async function signIn(providerId?: string, options?: AstroSignInOptions, 
  * Signs the user out by removing the session cookie. Adds the CSRF token to the request.
  */
 export async function signOut(options?: AstroSignOutParams) {
-  const { callbackUrl = window.location.href, prefix = '/api/auth' } = options ?? {};
+  const { callbackUrl = window.location.href, prefix = authPrefix() } = options ?? {};
   const csrfTokenResponse = await fetch(`${prefix}/csrf`);
   const { csrfToken } = await csrfTokenResponse.json();
   const res = await fetch(`${prefix}/signout`, {

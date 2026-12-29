@@ -19,6 +19,9 @@ export interface FullAuthConfig extends AstroAuthConfig, Omit<AuthConfig, 'raw'>
 
 export const defineConfig = (config: FullAuthConfig) => {
   config.prefix ??= '/api/auth';
+  // Requests for the auth routes arrive under the catalog's base path, and the OAuth callback URLs need it too
+  const base = (import.meta.env.BASE_URL ?? '/').replace(/\/+$/, '');
+  if (!config.prefix.startsWith(`${base}/`)) config.prefix = `${base}${config.prefix}`;
   config.basePath = config.prefix;
   return config;
 };

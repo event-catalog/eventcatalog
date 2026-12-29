@@ -28,12 +28,12 @@ try {
 
 // Without a server or with auth off there's nothing to sign in to
 if (!isSSR() || !isAuthEnabled()) {
-  return Astro.redirect('/');
+  return Astro.redirect(buildUrl('/'));
 }
 
 // Already signed in
 if (await getSession(Astro.request)) {
-  return Astro.redirect('/');
+  return Astro.redirect(buildUrl('/'));
 }
 
 let providers: string[] = [];
