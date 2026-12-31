@@ -98,6 +98,44 @@ describe('message lineage graphs', () => {
     expect(graph.nodes[1].data.data).toMatchObject({ id: 'orders-db', container_type: 'database' });
   });
 
+  it('keeps only the ids of the messages a receiver sends and receives, and no producers or consumers', () => {
+    const service = {
+      collection: 'services',
+      data: {
+        id: 'ReviewService',
+        name: 'ReviewService',
+        version: '1.0.0',
+        receives: [{ id: 'SubmitReview', version: '1.0.0', triggers: [{ id: 'ReviewSubmitted' }] }],
+        sends: [{ id: 'ReviewSubmitted', version: '1.0.0', to: [{ id: 'reviews' }] }],
+      },
+    } as unknown as CollectionEntry<'services'>;
+    const command = {
+      collection: 'commands',
+      data: { id: 'SubmitReview', name: 'SubmitReview', version: '1.0.0', producers: [], consumers: [service] },
+    } as unknown as CollectionEntry<'commands'>;
+    const event = {
+      collection: 'events',
+      data: { id: 'ReviewSubmitted', name: 'ReviewSubmitted', version: '1.0.0', producers: [service], consumers: [] },
+    } as unknown as CollectionEntry<'events'>;
+
+    const graph = buildMessageLineageGraph({
+      currentMessage: command,
+      direction: 'triggers',
+      relation: { receiver: service, message: event },
+    });
+
+    const [sourceNode, receiverNode, targetNode] = graph.nodes;
+    expect(sourceNode.data.message).toEqual({ id: 'SubmitReview', name: 'SubmitReview', version: '1.0.0' });
+    expect(receiverNode.data.service).toEqual({
+      id: 'ReviewService',
+      name: 'ReviewService',
+      version: '1.0.0',
+      receives: [{ id: 'SubmitReview' }],
+      sends: [{ id: 'ReviewSubmitted' }],
+    });
+    expect(targetNode.data.message).toEqual({ id: 'ReviewSubmitted', name: 'ReviewSubmitted', version: '1.0.0' });
+  });
+
   it('groups conditions that share the same source, receiver, and target path into scenarios', () => {
     const source = createMessage('events', 'ReviewSubmitted');
     const target = createMessage('events', 'ReviewPublished');
