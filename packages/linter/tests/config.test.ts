@@ -433,6 +433,22 @@ module.exports = {
       expect(shouldIgnoreFile('services/user-service/index.mdx', DEFAULT_IGNORE_PATTERNS)).toBe(false);
     });
 
+    it.each(['entities/review-dependencies/index.mdx', 'services/ReviewService/dependencies/index.mdx'])(
+      'should only ignore the dependencies directory at the root by default, not %s',
+      (file) => {
+        expect(shouldIgnoreFile(file, DEFAULT_IGNORE_PATTERNS)).toBe(false);
+      }
+    );
+
+    it.each(['services/drafts/**', '/services/drafts/**'])('should match %s from the root', (pattern) => {
+      expect(shouldIgnoreFile('services/drafts/ReviewService/index.mdx', [pattern])).toBe(true);
+      expect(shouldIgnoreFile('domains/Reviews/services/drafts/ReviewService/index.mdx', [pattern])).toBe(false);
+    });
+
+    it('should match a directory pattern without other slashes at any depth', () => {
+      expect(shouldIgnoreFile('services/drafts/ReviewService/index.mdx', ['drafts/'])).toBe(true);
+    });
+
     it('should handle single wildcard patterns', () => {
       const patterns = ['*.tmp', 'test-*'];
 

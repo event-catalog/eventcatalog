@@ -314,8 +314,12 @@ export const shouldIgnoreFile = (filePath: string, ignorePatterns: string[]): bo
   const normalizedPath = filePath.replace(/\\/g, '/');
 
   for (const pattern of ignorePatterns) {
+    // As in .gitignore, a pattern with a slash before its end matches from the root, and any other at any depth
+    const fromRoot = !pattern.startsWith('**/') && pattern.slice(0, -1).includes('/');
     // Simple glob matching for now
-    const regex = new RegExp(pattern.replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*'));
+    const regex = new RegExp(
+      (fromRoot ? `^${pattern.replace(/^\//, '')}` : pattern).replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*')
+    );
     if (regex.test(normalizedPath)) {
       return true;
     }
