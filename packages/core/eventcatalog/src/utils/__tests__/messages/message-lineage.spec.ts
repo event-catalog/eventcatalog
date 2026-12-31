@@ -98,6 +98,44 @@ describe('message lineage graphs', () => {
     expect(graph.nodes[1].data.data).toMatchObject({ id: 'orders-db', container_type: 'database' });
   });
 
+  it('keeps only the ids of the messages a receiver sends and receives, and no producers or consumers', () => {
+    const service = {
+      collection: 'services',
+      data: {
+        id: 'OrderService',
+        name: 'OrderService',
+        version: '1.0.0',
+        receives: [{ id: 'CreateOrder', version: '1.0.0', triggers: [{ id: 'OrderCreated' }] }],
+        sends: [{ id: 'OrderCreated', version: '1.0.0', to: [{ id: 'orders' }] }],
+      },
+    } as unknown as CollectionEntry<'services'>;
+    const command = {
+      collection: 'commands',
+      data: { id: 'CreateOrder', name: 'CreateOrder', version: '1.0.0', producers: [], consumers: [service] },
+    } as unknown as CollectionEntry<'commands'>;
+    const event = {
+      collection: 'events',
+      data: { id: 'OrderCreated', name: 'OrderCreated', version: '1.0.0', producers: [service], consumers: [] },
+    } as unknown as CollectionEntry<'events'>;
+
+    const graph = buildMessageLineageGraph({
+      currentMessage: command,
+      direction: 'triggers',
+      relation: { receiver: service, message: event },
+    });
+
+    const [sourceNode, receiverNode, targetNode] = graph.nodes;
+    expect(sourceNode.data.message).toEqual({ id: 'CreateOrder', name: 'CreateOrder', version: '1.0.0' });
+    expect(receiverNode.data.service).toEqual({
+      id: 'OrderService',
+      name: 'OrderService',
+      version: '1.0.0',
+      receives: [{ id: 'CreateOrder' }],
+      sends: [{ id: 'OrderCreated' }],
+    });
+    expect(targetNode.data.message).toEqual({ id: 'OrderCreated', name: 'OrderCreated', version: '1.0.0' });
+  });
+
   it('groups conditions that share the same source, receiver, and target path into scenarios', () => {
     const source = createMessage('events', 'ReviewSubmitted');
     const target = createMessage('events', 'ReviewPublished');

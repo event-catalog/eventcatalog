@@ -13,6 +13,7 @@ import {
   withReceivesText,
   withSendsText,
 } from './utils/utils';
+import { compactVisualiserGraph } from './compact-visualiser-graph';
 import { createTriggerMessageNode, getNodeType, getTriggerReceiverNodeData } from './message-node-graph';
 
 type Message = CollectionEntry<CollectionMessageTypes>;
@@ -85,6 +86,20 @@ export const buildMessageLineageGraph = ({
     },
   ];
 
+  const edges: Edge[] = [
+    // Drawn as the receiver's own receives and sends entries say (their `edge`), when they give one
+    withReceivesText(
+      createLineageEdge(source, relation.receiver, getEdgeLabelForMessageAsSource(source), source),
+      relation.receiver,
+      source
+    ),
+    withSendsText(
+      createLineageEdge(relation.receiver, target, getEdgeLabelForServiceAsTarget(target), target),
+      relation.receiver,
+      target
+    ),
+  ];
+
   return {
     direction,
     condition: relation.condition,
@@ -92,20 +107,7 @@ export const buildMessageLineageGraph = ({
     receiver: relation.receiver,
     target,
     relatedMessage: relation.message,
-    nodes,
-    edges: [
-      // Drawn as the receiver's own receives and sends entries say (their `edge`), when they give one
-      withReceivesText(
-        createLineageEdge(source, relation.receiver, getEdgeLabelForMessageAsSource(source), source),
-        relation.receiver,
-        source
-      ),
-      withSendsText(
-        createLineageEdge(relation.receiver, target, getEdgeLabelForServiceAsTarget(target), target),
-        relation.receiver,
-        target
-      ),
-    ],
+    ...compactVisualiserGraph(nodes, edges),
   };
 };
 
