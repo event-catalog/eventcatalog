@@ -102,20 +102,20 @@ describe('message lineage graphs', () => {
     const service = {
       collection: 'services',
       data: {
-        id: 'OrderService',
-        name: 'OrderService',
+        id: 'ReviewService',
+        name: 'ReviewService',
         version: '1.0.0',
-        receives: [{ id: 'CreateOrder', version: '1.0.0', triggers: [{ id: 'OrderCreated' }] }],
-        sends: [{ id: 'OrderCreated', version: '1.0.0', to: [{ id: 'orders' }] }],
+        receives: [{ id: 'SubmitReview', version: '1.0.0', triggers: [{ id: 'ReviewSubmitted' }] }],
+        sends: [{ id: 'ReviewSubmitted', version: '1.0.0', to: [{ id: 'reviews' }] }],
       },
     } as unknown as CollectionEntry<'services'>;
     const command = {
       collection: 'commands',
-      data: { id: 'CreateOrder', name: 'CreateOrder', version: '1.0.0', producers: [], consumers: [service] },
+      data: { id: 'SubmitReview', name: 'SubmitReview', version: '1.0.0', producers: [], consumers: [service] },
     } as unknown as CollectionEntry<'commands'>;
     const event = {
       collection: 'events',
-      data: { id: 'OrderCreated', name: 'OrderCreated', version: '1.0.0', producers: [service], consumers: [] },
+      data: { id: 'ReviewSubmitted', name: 'ReviewSubmitted', version: '1.0.0', producers: [service], consumers: [] },
     } as unknown as CollectionEntry<'events'>;
 
     const graph = buildMessageLineageGraph({
@@ -125,15 +125,15 @@ describe('message lineage graphs', () => {
     });
 
     const [sourceNode, receiverNode, targetNode] = graph.nodes;
-    expect(sourceNode.data.message).toEqual({ id: 'CreateOrder', name: 'CreateOrder', version: '1.0.0' });
+    expect(sourceNode.data.message).toEqual({ id: 'SubmitReview', name: 'SubmitReview', version: '1.0.0' });
     expect(receiverNode.data.service).toEqual({
-      id: 'OrderService',
-      name: 'OrderService',
+      id: 'ReviewService',
+      name: 'ReviewService',
       version: '1.0.0',
-      receives: [{ id: 'CreateOrder' }],
-      sends: [{ id: 'OrderCreated' }],
+      receives: [{ id: 'SubmitReview' }],
+      sends: [{ id: 'ReviewSubmitted' }],
     });
-    expect(targetNode.data.message).toEqual({ id: 'OrderCreated', name: 'OrderCreated', version: '1.0.0' });
+    expect(targetNode.data.message).toEqual({ id: 'ReviewSubmitted', name: 'ReviewSubmitted', version: '1.0.0' });
   });
 
   it('groups conditions that share the same source, receiver, and target path into scenarios', () => {
