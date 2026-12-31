@@ -33,16 +33,22 @@ type Direction = "in" | "out";
 // How many channels a route is followed through (channels can route to each other in a loop)
 const MAX_ROUTE = 5;
 
-// A service's (or agent's) messages, as its catalog entry lists them, by message id (undefined when it doesn't list
-// them, e.g. on a canvas)
-const listedMessages = (node: Node, key: "sends" | "receives") => {
+// The messages of a service, an agent or a data store (`data.data`), as its catalog entry lists them, by message id
+// (undefined when it doesn't list them, e.g. on a canvas). On the server they can be whole catalog entries, whose own
+// ids include the version
+export const listedMessages = (node: Node, key: "sends" | "receives") => {
   const data = node.data as Record<
     string,
     { [list: string]: unknown } | undefined
   >;
-  const list = (data.service ?? data.agent)?.[key];
+  const list = (data.service ?? data.agent ?? data.data)?.[key];
   return Array.isArray(list)
-    ? new Set(list.map((pointer: { id?: unknown }) => pointer?.id))
+    ? new Set(
+        list.map(
+          (pointer: { id?: unknown; data?: { id?: unknown } }) =>
+            pointer?.data?.id ?? pointer?.id,
+        ),
+      )
     : undefined;
 };
 const messageId = (node: Node) =>
