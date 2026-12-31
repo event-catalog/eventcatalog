@@ -204,6 +204,17 @@ const compactNodeData = (data: unknown): unknown => {
       continue;
     }
 
+    // What a message group or a sub-flow shows once it's expanded
+    if (key === 'expandedNodes' && Array.isArray(value)) {
+      out[key] = value.map(compactNode);
+      continue;
+    }
+
+    if (key === 'expandedEdges' && Array.isArray(value)) {
+      out[key] = value.map(compactEdge);
+      continue;
+    }
+
     out[key] = value;
   }
 

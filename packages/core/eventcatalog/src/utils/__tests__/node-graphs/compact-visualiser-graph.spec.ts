@@ -231,6 +231,112 @@ describe('compactVisualiserGraph', () => {
     expect((nodes[0].data as any).messages[0].message.producers).toBeUndefined();
   });
 
+  it('compacts the nodes and edges a collapsed message group expands to', () => {
+    const { nodes } = compactVisualiserGraph(
+      [
+        {
+          id: 'group-sends',
+          type: 'messageGroup',
+          position: { x: 0, y: 0 },
+          data: {
+            groupName: 'Reviews',
+            direction: 'sends',
+            messages: [],
+            expandedNodes: [
+              {
+                id: 'ModerationService-1.0.0',
+                type: 'services',
+                sourcePosition: 'right',
+                position: { x: 0, y: 0 },
+                data: {
+                  mode: 'simple',
+                  service: {
+                    id: 'ModerationService',
+                    name: 'Moderation Service',
+                    version: '1.0.0',
+                    receives: [collectionEntry('events', { id: 'ReviewSubmitted', version: '1.0.0' })],
+                    schemaPath: 'schema.json',
+                  },
+                },
+              },
+            ],
+            expandedEdges: [
+              {
+                id: 'ReviewSubmitted-ModerationService',
+                source: 'ReviewSubmitted-1.0.0',
+                target: 'ModerationService-1.0.0',
+                label: 'subscribed by',
+                data: {
+                  customColor: '#ff0000',
+                  consumerService: collectionEntry('services', { id: 'ModerationService', version: '1.0.0' }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+      []
+    );
+
+    expect(nodes[0].data.expandedNodes).toEqual([
+      {
+        id: 'ModerationService-1.0.0',
+        type: 'services',
+        sourcePosition: 'right',
+        position: { x: 0, y: 0 },
+        data: {
+          mode: 'simple',
+          service: {
+            id: 'ModerationService',
+            name: 'Moderation Service',
+            version: '1.0.0',
+            receives: [{ id: 'ReviewSubmitted' }],
+          },
+        },
+      },
+    ]);
+    expect(nodes[0].data.expandedEdges).toEqual([
+      {
+        id: 'ReviewSubmitted-ModerationService',
+        source: 'ReviewSubmitted-1.0.0',
+        target: 'ModerationService-1.0.0',
+        label: 'subscribed by',
+        data: { customColor: '#ff0000' },
+      },
+    ]);
+  });
+
+  it('compacts sub-flows nested in other sub-flows', () => {
+    const flowNode = (id: string, expandedNodes: Node[]): Node => ({
+      id,
+      type: 'flows',
+      position: { x: 0, y: 0 },
+      data: {
+        mode: 'simple',
+        flow: collectionEntry('flows', { id, name: id, version: '1.0.0' }),
+        expandedNodes,
+        expandedEdges: [],
+      },
+    });
+    const step: Node = {
+      id: 'step-1',
+      type: 'events',
+      position: { x: 0, y: 0 },
+      data: {
+        mode: 'simple',
+        message: collectionEntry('events', { id: 'ReviewSubmitted', name: 'Review Submitted', version: '1.0.0' }),
+      },
+    };
+
+    const { nodes } = compactVisualiserGraph([flowNode('ReviewFlow', [flowNode('ModerationFlow', [step])])], []);
+
+    const moderationFlow = (nodes[0].data.expandedNodes as Node[])[0];
+    const compactStep = (moderationFlow.data.expandedNodes as Node[])[0];
+    expect(moderationFlow.data.flow).toMatchObject({ id: 'ModerationFlow', name: 'ModerationFlow' });
+    expect(compactStep.data.message).toMatchObject({ id: 'ReviewSubmitted', name: 'Review Submitted', collection: 'events' });
+    expect(JSON.stringify(nodes)).not.toContain('Markdown body');
+  });
+
   it('preserves entity properties, aggregateRoot and identifier so Entity nodes keep relationship handles and the Mermaid export its primary keys', () => {
     const { nodes } = compactVisualiserGraph(
       [
