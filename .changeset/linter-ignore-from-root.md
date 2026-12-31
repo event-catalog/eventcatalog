@@ -2,4 +2,4 @@
 '@eventcatalog/linter': patch
 ---
 
-fix(linter): match ignore patterns with a slash (such as the default `dependencies/**`) from the catalog's root, as `.gitignore` does. A pattern such as `drafts/**` no longer skips nested `drafts` folders: use `drafts/` to skip them at any depth. Patterns in `overrides` still match at any depth
+fix(linter): match patterns with a slash in `ignorePatterns` (such as the default `dependencies/**`) and `overrides` from the catalog's root, as `.gitignore` does. A pattern such as `drafts/**` no longer matches nested `drafts` folders: use `drafts/` to match them at any depth

@@ -13,6 +13,7 @@ import {
   parseRuleConfig,
   DEFAULT_RULES,
   DEFAULT_IGNORE_PATTERNS,
+  type LinterConfig,
 } from '../src/config';
 import { ValidationError } from '../src/types';
 
@@ -519,6 +520,18 @@ module.exports = {
         severity: 'warn',
         options: {},
       });
+    });
+
+    it('should match override patterns with a slash from the root, as ignorePatterns does', () => {
+      const config: LinterConfig = {
+        rules: { 'refs/owner-exists': 'error' },
+        overrides: [{ files: ['services/**'], rules: { 'refs/owner-exists': 'off' } }],
+      };
+
+      expect(getEffectiveRules('services/ReviewService/index.mdx', config)['refs/owner-exists'].severity).toBe('off');
+      expect(getEffectiveRules('domains/Reviews/services/ReviewService/index.mdx', config)['refs/owner-exists'].severity).toBe(
+        'error'
+      );
     });
 
     it('should apply multiple matching overrides', () => {

@@ -306,27 +306,18 @@ export const parseRuleConfig = (rule: RuleSeverity | [RuleSeverity, Record<strin
   };
 };
 
-export const shouldIgnoreFile = (filePath: string, ignorePatterns: string[]): boolean => {
-  if (!ignorePatterns || ignorePatterns.length === 0) {
-    return false;
-  }
-
-  const normalizedPath = filePath.replace(/\\/g, '/');
-
-  for (const pattern of ignorePatterns) {
-    // As in .gitignore, a pattern with a slash before its end matches from the root, and any other at any depth
-    const fromRoot = !pattern.startsWith('**/') && pattern.slice(0, -1).includes('/');
-    // Simple glob matching for now
-    const regex = new RegExp(
-      (fromRoot ? `^${pattern.replace(/^\//, '')}` : pattern).replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*')
-    );
-    if (regex.test(normalizedPath)) {
-      return true;
-    }
-  }
-
-  return false;
+const matchesPattern = (filePath: string, pattern: string): boolean => {
+  // As in .gitignore, a pattern with a slash before its end matches from the root, and any other at any depth
+  const fromRoot = !pattern.startsWith('**/') && pattern.slice(0, -1).includes('/');
+  // Simple glob matching for now
+  const regex = new RegExp(
+    (fromRoot ? `^${pattern.replace(/^\//, '')}` : pattern).replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*')
+  );
+  return regex.test(filePath.replace(/\\/g, '/'));
 };
+
+export const shouldIgnoreFile = (filePath: string, ignorePatterns: string[]): boolean =>
+  !!ignorePatterns?.some((pattern) => matchesPattern(filePath, pattern));
 
 export const getEffectiveRules = (filePath: string, config: LinterConfig): Record<string, RuleConfig> => {
   let effectiveRules = { ...config.rules };
@@ -334,12 +325,7 @@ export const getEffectiveRules = (filePath: string, config: LinterConfig): Recor
   // Apply overrides
   if (config.overrides) {
     for (const override of config.overrides) {
-      const matchesFile = override.files.some((pattern) => {
-        const regex = new RegExp(pattern.replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*'));
-        return regex.test(filePath);
-      });
-
-      if (matchesFile) {
+      if (override.files.some((pattern) => matchesPattern(filePath, pattern))) {
         effectiveRules = { ...effectiveRules, ...override.rules };
       }
     }
