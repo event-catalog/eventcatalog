@@ -204,6 +204,16 @@ const compactNodeData = (data: unknown): unknown => {
       continue;
     }
 
+    if (key === 'expandedNodes' && Array.isArray(value)) {
+      out[key] = value.map(compactNode);
+      continue;
+    }
+
+    if (key === 'expandedEdges' && Array.isArray(value)) {
+      out[key] = value.map(compactEdge);
+      continue;
+    }
+
     out[key] = value;
   }
 
