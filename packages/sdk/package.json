@@ -45,7 +45,7 @@
   "types": "./dist/index.d.ts",
   "dependencies": {
     "fs-extra": "^11.3.2",
-    "glob": "^14.0.6",
+    "glob": "^15.0.14",
     "gray-matter": "^4.0.3",
     "ignore": "^7.0.5",
     "proper-lockfile": "^4.1.2",
