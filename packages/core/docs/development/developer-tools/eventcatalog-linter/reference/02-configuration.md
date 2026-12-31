@@ -56,7 +56,7 @@ Unknown rule names are ignored silently.
 
 Glob patterns, matched against each file's path relative to the catalog root (forward slashes). Matching files are not validated, not counted, and not reported by `structure/unrecognised-file`.
 
-`dependencies/**` is always ignored in addition to what you list.
+`dependencies/**` and `federated/*/dependencies/**` are always ignored in addition to what you list.
 
 Supported syntax is deliberately simple: `*` matches within a path segment and `**` matches across segments. A pattern beginning with `**/` needs at least one leading folder to match, so prefer `drafts/**` to `**/drafts/**` for a top-level folder.
 
@@ -69,7 +69,7 @@ An ordered list. Each entry has `files` (glob patterns, same syntax as `ignorePa
 At load time the linter merges your file over the built-in defaults:
 
 - `rules` — your entries override the default severity for that rule; rules you don't mention keep their default.
-- `ignorePatterns` — your patterns are appended to the default `['dependencies/**']`.
+- `ignorePatterns` — your patterns are appended to the default `['dependencies/**', 'federated/*/dependencies/**']`.
 - `overrides` — used as given (the default is an empty list).
 
 If the file exists but can't be loaded (syntax error, wrong module format), the linter prints a warning and continues with the defaults.

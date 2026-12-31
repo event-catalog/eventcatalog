@@ -76,7 +76,7 @@ module.exports = {
 };
 ```
 
-`dependencies/**` is always ignored (it's where EventCatalog writes mocked external resources).
+`dependencies/**` is always ignored (it's where EventCatalog writes mocked external resources), and so is `federated/*/dependencies/**`, the same folder in federated catalogs.
 
 :::note
 Patterns are matched against the path relative to the catalog root, and `**/` at the very start of a pattern currently requires at least one leading folder — write `drafts/**` rather than `**/drafts/**` to ignore a top-level `drafts` folder.
