@@ -296,33 +296,6 @@ describe("hideMessageNodes", () => {
       ]);
     });
 
-    it("labels the edge with only the messages the receiver takes", () => {
-      const { edges } = hideMessageNodes(
-        [
-          node("ReviewService", "services"),
-          node("ReviewSubmitted", "events", "Review Submitted"),
-          node("ReviewRemoved", "events", "Review Removed"),
-          node("bus", "channels"),
-          receiver("ModerationService", [{ id: "ReviewSubmitted" }]),
-        ],
-        [
-          edge("ReviewService", "ReviewSubmitted"),
-          edge("ReviewService", "ReviewRemoved"),
-          edge("ReviewSubmitted", "bus"),
-          edge("ReviewRemoved", "bus"),
-          edge("bus", "ModerationService"),
-        ],
-      );
-
-      expect(connections(edges)).toEqual([
-        [
-          "ReviewService",
-          "ModerationService",
-          "publishes\nReview Submitted\nvia bus",
-        ],
-      ]);
-    });
-
     it("follows messages through channels that route to each other", () => {
       const { edges } = hideMessageNodes(
         [
@@ -388,6 +361,25 @@ describe("hideMessageNodes", () => {
       );
 
       expect(edges.map((e) => e.source)).toEqual(["WishlistService"]);
+    });
+
+    it("keeps the connections a flow's author drew, whatever the service lists", () => {
+      const { edges } = hideMessageNodes(
+        [...senders, receiver("ModerationService", [{ id: "ReviewRemoved" }])],
+        [
+          edge("ReviewService", "ReviewSubmitted"),
+          edge("ReviewSubmitted", "bus"),
+          { ...edge("bus", "ModerationService"), type: "flow-edge" },
+        ],
+      );
+
+      expect(connections(edges)).toEqual([
+        [
+          "ReviewService",
+          "ModerationService",
+          "publishes\nReview Submitted\nvia bus",
+        ],
+      ]);
     });
 
     it("reads the messages of a catalog entry, whose own ids include the version", () => {

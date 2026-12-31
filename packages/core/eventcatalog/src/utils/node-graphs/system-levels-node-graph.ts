@@ -220,10 +220,26 @@ const buildLevels = async ({ id, version, mode = 'simple', channelRenderMode }: 
         contextSystemIds,
         relationshipPairs,
       })
-    : { nodes: system.nodes, edges: system.edges };
+    : { nodes: system.nodes, edges: system.edges, replacedBy: new Map<string, string>() };
+
+  // What the services each other system stands for receive, for level 2 to tell which messages of a shared channel reach it
+  const receivedBy = new Map<string, { id: string }[]>();
+  system.nodes.forEach((node: any) => {
+    const systemNodeId = rehomed.replacedBy.get(node.id);
+    if (!systemNodeId) return;
+    const receives = ((node.data.service ?? node.data.agent)?.receives ?? []).map((message: any) => ({
+      id: (message.data ?? message).id,
+    }));
+    receivedBy.set(systemNodeId, [...(receivedBy.get(systemNodeId) ?? []), ...receives]);
+  });
 
   const systemNodeIds = new Set(rehomed.nodes.map((node: any) => node.id));
-  const contextNodes = context.nodes.filter((node: any) => node.id !== rootSystemNode.id && !systemNodeIds.has(node.id));
+  const contextNodes = context.nodes
+    .filter((node: any) => node.id !== rootSystemNode.id && !systemNodeIds.has(node.id))
+    .map((node: any) => {
+      const receives = receivedBy.get(node.id);
+      return receives ? { ...node, data: { ...node.data, system: { ...node.data.system, receives } } } : node;
+    });
 
   // Lay the context and the expanded system out together. Redirects happen
   // before this, so level 2 (messages hidden) bridges onto the system boxes.

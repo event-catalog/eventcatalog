@@ -32,7 +32,7 @@ const getMessages = (node: Node): CarriedMessage[] => {
   return message
     ? [
         {
-          id: message.data?.id ?? message.id,
+          id: message.id,
           name: message.name || message.id,
           collection: getCollection(node.type),
         },
@@ -176,7 +176,8 @@ export type HideNodesOptions = {
  * e.g. hiding events, ServiceA -> OrderPlaced -> ServiceB becomes ServiceA -> ServiceB
  *
  * A channel's edges don't say which of its messages they're for, so past one, a
- * node is only connected by the messages it lists as received.
+ * node is only connected by the hidden messages it lists as received. A flow's
+ * edges do: its author drew them.
  *
  * With `channelRoutes` (the default, for L2), they also say which channels the
  * messages go through ("via orders (kafka)"). L1 turns it off: its edges say
@@ -232,7 +233,6 @@ export const hideNodes = (
         id: edge.target,
         path: [edge.target],
         messages: [] as CarriedMessage[],
-        throughChannel: false,
         channels: [] as ChannelRoute,
         routes: [getRoute(edge)],
         crossDomain: isCrossDomain(edge),
@@ -242,8 +242,6 @@ export const hideNodes = (
       const current = stack.pop()!;
       const hidden = hiddenNodes.get(current.id)!;
       const messages = [...current.messages, ...getMessages(hidden)];
-      const throughChannel =
-        current.throughChannel || hidden.type === "channels";
       const channels =
         channelRoutes && hidden.type === "channels"
           ? [...current.channels, getChannel(hidden)]
@@ -259,7 +257,6 @@ export const hideNodes = (
               id: next.target,
               path: [...current.path, next.target],
               messages,
-              throughChannel,
               channels,
               routes,
               crossDomain,
@@ -271,7 +268,7 @@ export const hideNodes = (
         // An empty list says nothing: Studio on the web gives every agent one
         const target = nodesById.get(next.target);
         const listed =
-          throughChannel && target
+          hidden.type === "channels" && next.type !== "flow-edge" && target
             ? listedMessages(target, "receives")
             : undefined;
         const received = listed?.size
