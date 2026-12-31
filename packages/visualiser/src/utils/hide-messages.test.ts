@@ -234,6 +234,191 @@ describe("hideMessageNodes", () => {
     expect(edges).toEqual([]);
   });
 
+  describe("when messages share a channel", () => {
+    const receiver = (
+      id: string,
+      receives: unknown[] | undefined,
+      type = "services",
+    ): Node => ({
+      id,
+      type,
+      position: { x: 0, y: 0 },
+      data: {
+        [{ services: "service", agents: "agent" }[type] ?? "data"]: {
+          id,
+          receives,
+        },
+      },
+    });
+    const connections = (edges: Edge[]) =>
+      edges.map(({ source, target, label }) => [source, target, label]);
+
+    // ReviewService sends ReviewSubmitted and WishlistService sends WishlistShared, through the same channel
+    const senders = [
+      node("ReviewService", "services"),
+      node("WishlistService", "services"),
+      node("ReviewSubmitted", "events", "Review Submitted"),
+      node("WishlistShared", "events", "Wishlist Shared"),
+      node("bus", "channels"),
+    ];
+    const sent = [
+      edge("ReviewService", "ReviewSubmitted"),
+      edge("WishlistService", "WishlistShared"),
+      edge("ReviewSubmitted", "bus"),
+      edge("WishlistShared", "bus"),
+    ];
+
+    it("connects a sender only to the services that receive its messages", () => {
+      const { edges } = hideMessageNodes(
+        [
+          ...senders,
+          receiver("ModerationService", [{ id: "ReviewSubmitted" }]),
+          receiver("RecommendationService", [{ id: "WishlistShared" }]),
+        ],
+        [
+          ...sent,
+          edge("bus", "ModerationService"),
+          edge("bus", "RecommendationService"),
+        ],
+      );
+
+      expect(connections(edges)).toEqual([
+        [
+          "ReviewService",
+          "ModerationService",
+          "publishes\nReview Submitted\nvia bus",
+        ],
+        [
+          "WishlistService",
+          "RecommendationService",
+          "publishes\nWishlist Shared\nvia bus",
+        ],
+      ]);
+    });
+
+    it("follows messages through channels that route to each other", () => {
+      const { edges } = hideMessageNodes(
+        [
+          ...senders,
+          node("queue", "channels"),
+          receiver("ModerationService", [{ id: "ReviewSubmitted" }]),
+        ],
+        [...sent, edge("bus", "queue"), edge("queue", "ModerationService")],
+      );
+
+      expect(connections(edges)).toEqual([
+        [
+          "ReviewService",
+          "ModerationService",
+          "publishes\nReview Submitted\nvia bus\n→ queue",
+        ],
+      ]);
+    });
+
+    it("checks each message of a message group", () => {
+      const message = (id: string, name: string) => ({
+        message: { collection: "events", data: { id, name } },
+      });
+      const { edges } = hideMessageNodes(
+        [
+          node("ReviewService", "services"),
+          {
+            id: "review-messages",
+            type: "messageGroup",
+            position: { x: 0, y: 0 },
+            data: {
+              messages: [
+                message("ReviewSubmitted", "Review Submitted"),
+                message("ReviewRemoved", "Review Removed"),
+              ],
+            },
+          },
+          node("bus", "channels"),
+          receiver("ModerationService", [{ id: "ReviewRemoved" }]),
+          receiver("RecommendationService", [{ id: "WishlistShared" }]),
+        ],
+        [
+          edge("ReviewService", "review-messages"),
+          edge("review-messages", "bus"),
+          edge("bus", "ModerationService"),
+          edge("bus", "RecommendationService"),
+        ],
+      );
+
+      expect(connections(edges)).toEqual([
+        [
+          "ReviewService",
+          "ModerationService",
+          "publishes\nReview Removed\nvia bus",
+        ],
+      ]);
+    });
+
+    it.each(["agents", "data"])("checks what %s receive", (type) => {
+      const { edges } = hideMessageNodes(
+        [...senders, receiver("Receiver", [{ id: "WishlistShared" }], type)],
+        [...sent, edge("bus", "Receiver")],
+      );
+
+      expect(edges.map((e) => e.source)).toEqual(["WishlistService"]);
+    });
+
+    it("keeps the connections a flow's author drew, whatever the service lists", () => {
+      const { edges } = hideMessageNodes(
+        [...senders, receiver("ModerationService", [{ id: "ReviewRemoved" }])],
+        [
+          edge("ReviewService", "ReviewSubmitted"),
+          edge("ReviewSubmitted", "bus"),
+          { ...edge("bus", "ModerationService"), type: "flow-edge" },
+        ],
+      );
+
+      expect(connections(edges)).toEqual([
+        [
+          "ReviewService",
+          "ModerationService",
+          "publishes\nReview Submitted\nvia bus",
+        ],
+      ]);
+    });
+
+    it("reads the messages of a catalog entry, whose own ids include the version", () => {
+      const { edges } = hideMessageNodes(
+        [
+          ...senders,
+          receiver("ModerationService", [
+            {
+              id: "ReviewSubmitted-1.0.0",
+              collection: "events",
+              data: { id: "ReviewSubmitted", version: "1.0.0" },
+            },
+          ]),
+        ],
+        [...sent, edge("bus", "ModerationService")],
+      );
+
+      expect(edges.map((e) => e.source)).toEqual(["ReviewService"]);
+    });
+
+    it.each([
+      ["has no list of", undefined],
+      ["has an empty list of", []],
+    ])(
+      "stays connected to a receiver that %s messages it receives",
+      (_, receives) => {
+        const { edges } = hideMessageNodes(
+          [...senders, receiver("ModerationService", receives)],
+          [...sent, edge("bus", "ModerationService")],
+        );
+
+        expect(edges.map((e) => e.source)).toEqual([
+          "ReviewService",
+          "WishlistService",
+        ]);
+      },
+    );
+  });
+
   it("returns the graph untouched when there are no messages", () => {
     const nodes = [node("OrderService", "services")];
     const edges: Edge[] = [];

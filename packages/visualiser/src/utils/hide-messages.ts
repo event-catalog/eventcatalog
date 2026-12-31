@@ -1,5 +1,6 @@
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import { COMMAND, EVENT, MESSAGE, QUERY } from "../nodes/node-types";
+import { listedMessages } from "./node-neighbours";
 import { createEdge } from "./utils/utils";
 import type { EdgeRoute } from "./elk-layout";
 
@@ -15,18 +16,27 @@ const getCollection = (type = "") => {
   return "messages";
 };
 
-// Returns the messages a node represents, as [name, collection] pairs
-const getMessages = (node: Node): [string, string][] => {
+type CarriedMessage = { id: string; name: string; collection: string };
+
+// Returns the messages a node represents
+const getMessages = (node: Node): CarriedMessage[] => {
   const data = node.data as any;
   if (node.type === "messageGroup") {
-    return (data?.messages || []).map(({ message }: any) => [
-      message?.data?.name || message?.data?.id,
-      getCollection(message?.collection),
-    ]);
+    return (data?.messages || []).map(({ message }: any) => ({
+      id: message?.data?.id,
+      name: message?.data?.name || message?.data?.id,
+      collection: getCollection(message?.collection),
+    }));
   }
   const message = data?.message;
   return message
-    ? [[message.name || message.id, getCollection(node.type)]]
+    ? [
+        {
+          id: message.id,
+          name: message.name || message.id,
+          collection: getCollection(node.type),
+        },
+      ]
     : [];
 };
 
@@ -165,6 +175,10 @@ export type HideNodesOptions = {
  * the messages between them. Other edges to removed nodes go with them.
  * e.g. hiding events, ServiceA -> OrderPlaced -> ServiceB becomes ServiceA -> ServiceB
  *
+ * A channel's edges don't say which of its messages they're for, so past one, a
+ * node is only connected by the hidden messages it lists as received. A flow's
+ * edges do: its author drew them.
+ *
  * With `channelRoutes` (the default, for L2), they also say which channels the
  * messages go through ("via orders (kafka)"). L1 turns it off: its edges say
  * only what's sent between domains and systems.
@@ -179,6 +193,7 @@ export const hideNodes = (
     nodes.filter(isHidden).map((node) => [node.id, node]),
   );
   if (hiddenNodes.size === 0) return { nodes, edges };
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
 
   const outgoingEdges = new Map<string, Edge[]>();
   for (const edge of edges) {
@@ -217,7 +232,7 @@ export const hideNodes = (
       {
         id: edge.target,
         path: [edge.target],
-        messages: [] as [string, string][],
+        messages: [] as CarriedMessage[],
         channels: [] as ChannelRoute,
         routes: [getRoute(edge)],
         crossDomain: isCrossDomain(edge),
@@ -250,6 +265,17 @@ export const hideNodes = (
         }
         if (next.target === edge.source) continue;
 
+        // An empty list says nothing: Studio on the web gives every agent one
+        const target = nodesById.get(next.target);
+        const listed =
+          hidden.type === "channels" && next.type !== "flow-edge" && target
+            ? listedMessages(target, "receives")
+            : undefined;
+        const received = listed?.size
+          ? messages.filter(({ id }) => listed.has(id))
+          : messages;
+        if (messages.length > 0 && received.length === 0) continue;
+
         // Prefixed, so it can't clash with an edge directly between the two
         const id = `bridged-${edge.source}-${next.target}`;
         const bridged = bridgedEdges.get(id) || {
@@ -261,7 +287,7 @@ export const hideNodes = (
           crossDomain: false,
         };
         bridged.crossDomain ||= crossDomain;
-        messages.forEach(([name, collection]) =>
+        received.forEach(({ name, collection }) =>
           bridged.messages.set(name, collection),
         );
         addChannelRoute(bridged.channels, channels);

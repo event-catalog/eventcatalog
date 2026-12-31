@@ -1027,6 +1027,59 @@ describe('domain-level messages', () => {
   });
 });
 
+describe('a channel shared with another domain, at level 2', () => {
+  // The Review and Wishlist services (in Reviews) send different messages through the same bus, which the
+  // Moderation service (in Moderation) consumes
+  const reviewSubmitted = entry('events', 'ReviewSubmitted');
+  const wishlistShared = entry('events', 'WishlistShared');
+  const reviewer = entry('services', 'ReviewService', { sends: [reviewSubmitted] });
+  const wishlist = entry('services', 'WishlistService', { sends: [wishlistShared] });
+  const moderator = entry('services', 'ModerationService', { receives: [reviewSubmitted] });
+  const reviews = entry('domains', 'Reviews', { services: [reviewer, wishlist] });
+  const at = { x: 0, y: 0 };
+  const graphOf = (sender: any, message: any) => ({
+    nodes: [
+      { id: `${sender.data.id}-1.0.0`, type: 'services', position: at, data: { service: sender.data } },
+      { id: `${message.data.id}-1.0.0`, type: 'events', position: at, data: { message: message.data } },
+      { id: 'bus-1.0.0', type: 'channels', position: at, data: {} },
+      { id: 'ModerationService-1.0.0', type: 'services', position: at, data: { service: moderator.data } },
+    ],
+    edges: [
+      { id: `${sender.data.id}-sends`, source: `${sender.data.id}-1.0.0`, target: `${message.data.id}-1.0.0` },
+      { id: `${message.data.id}-bus`, source: `${message.data.id}-1.0.0`, target: 'bus-1.0.0' },
+      { id: 'bus-ModerationService', source: 'bus-1.0.0', target: 'ModerationService-1.0.0' },
+    ],
+  });
+  const sendersTo = (moderation: any) => {
+    const domains = [reviews, moderation];
+    const tree = buildDomainTree(reviews, (id) => domains.find((d) => d.data.id === id));
+    const { nodes, edges } = buildDomainGraph({
+      tree,
+      ...collectOwners(domains),
+      systems: [],
+      systemGraphs: [],
+      looseServices: [reviewer, wishlist].map((service) => ({ service, groupId: tree[0].groupId })),
+      serviceGraphs: [graphOf(reviewer, reviewSubmitted), graphOf(wishlist, wishlistShared)],
+      mode: 'full',
+      domains,
+      catalogServices: [reviewer, wishlist, moderator],
+    });
+    return hideMessageNodes([...nodes.values()], edges)
+      .edges.filter((edge: any) => edge.target === 'domain-Moderation-1.0.0')
+      .map((edge: any) => edge.source);
+  };
+
+  it('connects the other domain only to the senders of what its services receive', () => {
+    expect(sendersTo(entry('domains', 'Moderation', { services: [moderator] }))).toEqual(['ReviewService-1.0.0']);
+  });
+
+  it('connects the other domain to the senders of what it receives itself too', () => {
+    const moderation = entry('domains', 'Moderation', { services: [moderator], receives: [wishlistShared] });
+
+    expect(sendersTo(moderation)).toEqual(['ReviewService-1.0.0', 'WishlistService-1.0.0']);
+  });
+});
+
 describe('agents outside the domain', () => {
   // The Orders system's service publishes OrderCancelled. SupportAgent (in the Support
   // domain) and AuditAgent (in no domain) receive it, so the system's graph has both,

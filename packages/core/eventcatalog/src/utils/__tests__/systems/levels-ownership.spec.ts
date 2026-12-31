@@ -78,8 +78,40 @@ const systemAPlain = entry('systems', 'system-a-plain', {
   services: [{ id: 'a-api', version: '1.0.0' }],
 });
 
-const systems = [systemA, systemB, systemC, systemD, systemM, systemP, systemZ, systemAPlain];
-const services = [aApi, bApi1, bApi2, extraB, cApi, orphanApi, shared10, shared12, dualApi, alphaApi];
+// The Reviews system's services send different messages through one bus. Each has its own consumer: a service in
+// the Moderation system, which Reviews relates to, and one in no system
+const bus = [{ id: 'bus', version: '1.0.0' }];
+const reviewApi = entry('services', 'review-api', { sends: [{ id: 'ReviewSubmitted', version: '1.0.0', to: bus }] });
+const wishlistApi = entry('services', 'wishlist-api', { sends: [{ id: 'WishlistShared', version: '1.0.0', to: bus }] });
+const moderationApi = entry('services', 'moderation-api', { receives: [{ id: 'ReviewSubmitted', version: '1.0.0', from: bus }] });
+const recommendationApi = entry('services', 'recommendation-api', {
+  receives: [{ id: 'WishlistShared', version: '1.0.0', from: bus }],
+});
+const reviews = entry('systems', 'reviews', {
+  services: [{ id: 'review-api' }, { id: 'wishlist-api' }],
+  relationships: [{ id: 'moderation', label: 'uses' }],
+});
+const moderation = entry('systems', 'moderation', { services: [{ id: 'moderation-api' }] });
+
+const systems = [systemA, systemB, systemC, systemD, systemM, systemP, systemZ, systemAPlain, reviews, moderation];
+const services = [
+  aApi,
+  bApi1,
+  bApi2,
+  extraB,
+  cApi,
+  orphanApi,
+  shared10,
+  shared12,
+  dualApi,
+  alphaApi,
+  reviewApi,
+  wishlistApi,
+  moderationApi,
+  recommendationApi,
+];
+const events = [entry('events', 'ReviewSubmitted'), entry('events', 'WishlistShared')];
+const channels = [entry('channels', 'bus')];
 const commands = [entry('commands', 'DoThing', { name: 'DoThing' })];
 
 vi.mock('astro:content', async (importOriginal) => {
@@ -93,6 +125,10 @@ vi.mock('astro:content', async (importOriginal) => {
           return Promise.resolve(services);
         case 'commands':
           return Promise.resolve(commands);
+        case 'events':
+          return Promise.resolve(events);
+        case 'channels':
+          return Promise.resolve(channels);
         default:
           return Promise.resolve([]);
       }
@@ -132,6 +168,16 @@ describe('System diagram ownership', () => {
     expect(node(hiddenMessages.nodes, 'b-api-2.0.0')).toBeUndefined();
     expect(between(hiddenMessages.edges, 'a-api-1.0.0', 'system-b-1.0.0').length).toBeGreaterThan(0);
     expect(between(hiddenMessages.edges, group, 'system-b-1.0.0')).toHaveLength(1);
+  });
+
+  it('only connects services at level 2 to the consumers of what they send through a shared channel', async () => {
+    const { hiddenMessages } = await getNodesAndEdges({ id: 'reviews', version: '1.0.0' });
+
+    const bridged = hiddenMessages.edges.filter((edge: any) => edge.id.startsWith('bridged-'));
+    expect(bridged.map((edge: any) => `${edge.source} -> ${edge.target}`).sort()).toEqual([
+      'review-api-1.0.0 -> moderation-1.0.0',
+      'wishlist-api-1.0.0 -> recommendation-api-1.0.0',
+    ]);
   });
 
   it('sends a service listed by two other systems to the first related system, or the lowest id', async () => {

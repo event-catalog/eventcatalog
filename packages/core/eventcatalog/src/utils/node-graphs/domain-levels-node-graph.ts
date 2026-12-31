@@ -596,13 +596,24 @@ export const buildDomainGraph = ({
     if (boxId) replacedBy.set(replaced, boxId);
   });
 
-  const graphEdges = dropReceivesThroughChannels(connectEdges(edges, new Map([...cardBoxes, ...replacedBy]), nodes), nodes);
+  const connectedEdges = connectEdges(edges, new Map([...cardBoxes, ...replacedBy]), nodes);
+  const graphEdges = dropReceivesThroughChannels(connectedEdges, nodes);
   placeMessagesWithOwners(nodes, graphEdges, new Set(domainMessages.keys()));
   // What the services each other domain stands for receive, by the node shown for the domain
   const receivedBy = new Map<string, any[]>();
   replacedBy.forEach((nodeId, replaced) =>
     receivedBy.set(nodeId, [...(receivedBy.get(nodeId) ?? []), ...(replacedReceives.get(replaced) ?? [])])
   );
+  // Listed on the node too, for level 2 to tell which messages of a shared channel reach it. With the ones drawn
+  // straight to it, as dropReceivesThroughChannels leaves only the channel's edge
+  receivedBy.forEach((received, nodeId) => {
+    const node = nodes.get(nodeId);
+    const drawn = connectedEdges
+      .filter((edge) => edge.target === nodeId && edge.id.startsWith('domain-receives-'))
+      .map((edge) => nodes.get(edge.source).data.message);
+    const receives = [...received, ...drawn].flatMap((message) => (message ? [{ id: (message.data ?? message).id }] : []));
+    nodes.set(nodeId, { ...node, data: { ...node.data, domain: { ...node.data.domain, receives } } });
+  });
   return {
     nodes,
     edges: graphEdges,
