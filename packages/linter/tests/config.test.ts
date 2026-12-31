@@ -449,6 +449,12 @@ module.exports = {
       expect(shouldIgnoreFile('services/drafts/ReviewService/index.mdx', ['drafts/'])).toBe(true);
     });
 
+    it('should ignore the dependencies of federated catalogs by default', () => {
+      expect(
+        shouldIgnoreFile('federated/inventory--abc/dependencies/events/ReviewSubmitted/index.md', DEFAULT_IGNORE_PATTERNS)
+      ).toBe(true);
+    });
+
     it('should handle single wildcard patterns', () => {
       const patterns = ['*.tmp', 'test-*'];
 

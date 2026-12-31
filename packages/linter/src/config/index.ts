@@ -23,7 +23,7 @@ export interface LinterConfig {
   overrides?: ConfigOverride[];
 }
 
-export const DEFAULT_IGNORE_PATTERNS: string[] = ['dependencies/**'];
+export const DEFAULT_IGNORE_PATTERNS: string[] = ['dependencies/**', 'federated/*/dependencies/**'];
 
 /** Default severity for every rule, derived from the rule registry. */
 export const DEFAULT_RULES: Record<string, RuleSeverity> = Object.fromEntries(
